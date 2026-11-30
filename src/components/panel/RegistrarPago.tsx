@@ -1,11 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import { registrarPagoSecretaria } from "@/lib/actions/secretaria";
-import { Mensaje } from "@/components/ui/Mensaje";
-import type { EstadoFormulario } from "@/lib/actions/auth";
-
-const inicial: EstadoFormulario = {};
+import { useFormularioEstable } from "@/components/ui/useFormularioEstable";
 const input =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-azul-brillante focus:outline-none focus:ring-2 focus:ring-azul-brillante/30";
 
@@ -21,12 +17,10 @@ export function RegistrarPago({
   sugerido: number;
   hoy: string;
 }) {
-  const [estado, accion, enProgreso] = useActionState(registrarPagoSecretaria.bind(null, estudianteId), inicial);
+  const { alEnviar, enProgreso, modal } = useFormularioEstable(registrarPagoSecretaria.bind(null, estudianteId));
 
   return (
-    <form action={accion} className="flex flex-col gap-3">
-      {estado.error && <Mensaje tipo="error" texto={estado.error} />}
-      {estado.exito && <Mensaje tipo="exito" texto={estado.exito} />}
+    <form onSubmit={alEnviar} noValidate className="flex flex-col gap-3">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-1 text-sm font-bold text-gray-700">
           Monto cobrado (Bs.)
@@ -51,6 +45,7 @@ export function RegistrarPago({
         </button>
         <span className="text-xs text-gray-500">Cada pago cubre cuotas completas de Bs. {mensualidad.toFixed(2)}, empezando por la más antigua.</span>
       </div>
+      {modal}
     </form>
   );
 }

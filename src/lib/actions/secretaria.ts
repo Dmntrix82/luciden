@@ -1,9 +1,9 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { refrescarPublico } from "@/lib/refrescar-publico";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { hoyBolivia } from "@/lib/bolivia";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 import type { EstadoPago, EstadoSolicitud, Sexo } from "@/types/database";
@@ -57,29 +57,34 @@ function leerAutorizados(f: FormData) {
     .filter((a) => a.nombre);
 }
 
-function validar(d: ReturnType<typeof leerEstudiante>, mensualidadTexto: string): string | null {
-  if (!d.apellido_paterno && !d.apellido_materno) return "Escribe al menos un apellido.";
-  if (!d.nombres) return "Escribe los nombres del estudiante.";
-  if (!d.curso_id) return "Elige el curso en el que se inscribe.";
-  if (d.sexo && !["Masculino", "Femenino"].includes(d.sexo)) return "El sexo no es válido.";
+function validar(d: ReturnType<typeof leerEstudiante>, mensualidadTexto: string): EstadoFormulario | null {
+  if (!d.apellido_paterno && !d.apellido_materno) {
+    return { error: "Escribe al menos un apellido.", campo: "apellido_paterno" };
+  }
+  if (!d.nombres) return { error: "Escribe los nombres del estudiante.", campo: "nombres" };
+  if (!d.curso_id) return { error: "Elige el curso en el que se inscribe.", campo: "curso_id" };
+  if (d.sexo && !["Masculino", "Femenino"].includes(d.sexo)) return { error: "El sexo no es válido.", campo: "sexo" };
   if (mensualidadTexto !== "") {
     const m = Number(mensualidadTexto);
-    if (!Number.isFinite(m) || m < 0) return "La mensualidad debe ser un número igual o mayor a 0.";
+    if (!Number.isFinite(m) || m < 0) return { error: "La mensualidad debe ser un número igual o mayor a 0.", campo: "mensualidad" };
   }
   if (d.fecha_inicio && d.fecha_final && d.fecha_final < d.fecha_inicio) {
-    return "La fecha final no puede ser anterior a la de inicio.";
+    return { error: "La fecha final no puede ser anterior a la de inicio.", campo: "fecha_final" };
   }
-  if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)) return "El correo no parece válido.";
+  if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.correo)) return { error: "El correo no parece válido.", campo: "correo" };
   return null;
 }
 
-function mensajeBD(error: { code?: string; message: string }) {
+function mensajeBD(error: { code?: string; message: string }): EstadoFormulario {
   if (error.code === "23505") {
-    if (error.message.includes("cedula")) return "Ya existe un estudiante con esa cédula de identidad.";
-    return "Ya existe un estudiante con esos datos.";
+    if (error.message.includes("cedula")) {
+      return { error: "Ya existe un estudiante con esa cédula de identidad.", campo: "cedula_identidad" };
+    }
+    if (error.message.includes("codigo")) return { error: "Ese código de estudiante ya existe.", campo: "codigo_estudiante" };
+    return { error: "Ya existe un estudiante con esos datos." };
   }
-  if (error.code === "42501") return "No tienes permiso para guardar. Revisa que tu contrato esté vigente.";
-  return "No se pudo guardar. Intenta nuevamente.";
+  if (error.code === "42501") return { error: "No tienes permiso para guardar. Revisa que tu contrato esté vigente." };
+  return { error: "No se pudo guardar. Intenta nuevamente." };
 }
 
 async function resolverMensualidad(supabase: Cliente, cursoId: string, texto_: string): Promise<number> {
@@ -132,8 +137,8 @@ function refrescar(id?: string) {
 export async function inscribirEstudiante(_prev: EstadoFormulario, f: FormData): Promise<EstadoFormulario> {
   const datos = leerEstudiante(f);
   const mensualidadTexto = texto(f.get("mensualidad"));
-  const error = validar(datos, mensualidadTexto);
-  if (error) return { error };
+  const problema = validar(datos, mensualidadTexto);
+  if (problema) return problema;
 
   const supabase = await crearClienteServidor();
   const mensualidad = await resolverMensualidad(supabase, datos.curso_id!, mensualidadTexto);
@@ -152,18 +157,23 @@ export async function inscribirEstudiante(_prev: EstadoFormulario, f: FormData):
       ultimoError = errorInsert;
       // Código repetido: si lo escribió ella, avisamos; si es automático, probamos el siguiente.
       if (errorInsert?.code === "23505" && errorInsert.message.includes("codigo")) {
-        if (texto(f.get("codigo_estudiante"))) return { error: "Ese código de estudiante ya existe." };
+        if (texto(f.get("codigo_estudiante"))) return { error: "Ese código de estudiante ya existe.", campo: "codigo_estudiante" };
         continue;
       }
       break;
     }
   }
-  if (!nuevoId) return { error: mensajeBD(ultimoError ?? { message: "" }) };
+  if (!nuevoId) return mensajeBD(ultimoError ?? { message: "" });
 
   await sincronizarRelaciones(supabase, nuevoId, f, datos.curso_id);
 
   refrescar();
-  redirect(`/secretaria/estudiantes/${nuevoId}?nuevo=1`);
+  const usuario = await obtenerUsuarioActual();
+  const esAdmin = usuario?.perfil?.rol === "admin_db";
+  return {
+    exito: `${datos.nombres} ${datos.apellido_paterno} quedó inscrito/a correctamente.`.replace(/\s+/g, " "),
+    destino: esAdmin ? "/admin-db/estudiantes" : `/secretaria/estudiantes/${nuevoId}?nuevo=1`,
+  };
 }
 
 export async function actualizarEstudianteSecretaria(
@@ -173,8 +183,8 @@ export async function actualizarEstudianteSecretaria(
 ): Promise<EstadoFormulario> {
   const datos = leerEstudiante(f);
   const mensualidadTexto = texto(f.get("mensualidad"));
-  const error = validar(datos, mensualidadTexto);
-  if (error) return { error };
+  const problema = validar(datos, mensualidadTexto);
+  if (problema) return problema;
 
   const supabase = await crearClienteServidor();
   const mensualidad = await resolverMensualidad(supabase, datos.curso_id!, mensualidadTexto);
@@ -184,7 +194,7 @@ export async function actualizarEstudianteSecretaria(
     .from("estudiantes")
     .update({ ...datos, mensualidad, ...(codigo ? { codigo_estudiante: codigo } : {}) })
     .eq("id", id);
-  if (errorUpdate) return { error: mensajeBD(errorUpdate) };
+  if (errorUpdate) return mensajeBD(errorUpdate);
 
   await sincronizarRelaciones(supabase, id, f, datos.curso_id);
   refrescar(id);
@@ -198,7 +208,7 @@ export async function registrarPagoSecretaria(
 ): Promise<EstadoFormulario> {
   const monto = Number(f.get("monto"));
   const fechaPago = texto(f.get("fecha_pago")) || hoyBolivia();
-  if (!Number.isFinite(monto) || monto <= 0) return { error: "Escribe un monto mayor a 0." };
+  if (!Number.isFinite(monto) || monto <= 0) return { error: "Escribe un monto mayor a 0.", campo: "monto" };
 
   const supabase = await crearClienteServidor();
   const { error } = await supabase.from("pagos").insert({
@@ -208,7 +218,7 @@ export async function registrarPagoSecretaria(
     mes_correspondiente: opcional(f.get("mes_correspondiente")),
     observaciones: opcional(f.get("observaciones")),
   });
-  if (error) return { error: mensajeBD(error) };
+  if (error) return mensajeBD(error);
 
   refrescar(estudianteId);
   return { exito: `Pago de Bs. ${monto.toFixed(2)} registrado. El acceso se actualizó.` };

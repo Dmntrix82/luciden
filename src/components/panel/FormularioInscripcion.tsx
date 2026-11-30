@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Mensaje } from "@/components/ui/Mensaje";
+import { useFormularioEstable } from "@/components/ui/useFormularioEstable";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 import { ETIQUETAS_CONTACTO } from "@/lib/whatsapp";
 import type { Estudiante, EstudianteAutorizado } from "@/types/database";
@@ -14,8 +14,6 @@ export interface CursoOpcion {
   nombre: string;
   precio_mensual: number | null;
 }
-
-const inicial: EstadoFormulario = {};
 
 const input =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-azul-brillante focus:outline-none focus:ring-2 focus:ring-azul-brillante/30";
@@ -77,6 +75,7 @@ export function FormularioInscripcion({
   cursosExtraIniciales = [],
   textoBoton,
   esEdicion = false,
+  volver = "/secretaria/estudiantes",
 }: {
   accion: Accion;
   cursos: CursoOpcion[];
@@ -87,8 +86,9 @@ export function FormularioInscripcion({
   cursosExtraIniciales?: string[];
   textoBoton: string;
   esEdicion?: boolean;
+  volver?: string;
 }) {
-  const [estado, accionFormulario, enProgreso] = useActionState(accion, inicial);
+  const { alEnviar, enProgreso, modal } = useFormularioEstable(accion);
   const [nacimiento, setNacimiento] = useState(valores?.fecha_nacimiento ?? "");
   const [cursoId, setCursoId] = useState(valores?.curso_id ?? "");
   const [inscripcion, setInscripcion] = useState(valores?.fecha_inscripcion ?? hoy);
@@ -112,10 +112,7 @@ export function FormularioInscripcion({
   const diaVence = (inicio || inscripcion).split("-")[2];
 
   return (
-    <form action={accionFormulario} className="flex flex-col gap-5">
-      {estado.error && <Mensaje tipo="error" texto={estado.error} />}
-      {estado.exito && <Mensaje tipo="exito" texto={estado.exito} />}
-
+    <form onSubmit={alEnviar} noValidate className="flex flex-col gap-5">
       <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm text-azul-oscuro">
         Solo necesitas llenar lo <b className="text-rose-700">obligatorio</b>: un apellido, los nombres y el curso. Lo
         demás es <b>opcional</b>: complétalo ahora o más tarde.
@@ -322,11 +319,11 @@ export function FormularioInscripcion({
         >
           {enProgreso ? "Guardando…" : textoBoton}
         </button>
-        <Link href="/secretaria/estudiantes" className="rounded-xl px-4 py-3 text-sm font-bold text-gray-500 hover:bg-gray-100">
+        <Link href={volver} className="rounded-xl px-4 py-3 text-sm font-bold text-gray-500 hover:bg-gray-100">
           Cancelar
         </Link>
-        {estado.error && <span className="text-sm font-semibold text-rose-600">{estado.error}</span>}
       </div>
+      {modal}
     </form>
   );
 }

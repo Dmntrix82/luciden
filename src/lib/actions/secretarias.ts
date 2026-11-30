@@ -1,108 +1,77 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
-import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
+import { crearCuentaPersonal, deshacerCuenta } from "@/lib/usuarios-personal";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 
-const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const REGEX_USUARIO = /^[a-zA-Z0-9_]{3,30}$/;
+const texto = (v: FormDataEntryValue | null) => String(v ?? "").trim();
 
 function leerDatosSecretaria(formData: FormData) {
   return {
-    direccion: String(formData.get("direccion") ?? "").trim() || null,
-    carnet_identidad: String(formData.get("carnet_identidad") ?? "").trim() || null,
-    celular: String(formData.get("celular") ?? "").trim() || null,
-    fecha_inicio: String(formData.get("fecha_inicio") ?? "") || null,
-    fecha_final: String(formData.get("fecha_final") ?? "") || null,
+    direccion: texto(formData.get("direccion")) || null,
+    carnet_identidad: texto(formData.get("carnet_identidad")) || null,
+    celular: texto(formData.get("celular")) || null,
+    fecha_inicio: texto(formData.get("fecha_inicio")) || null,
+    fecha_final: texto(formData.get("fecha_final")) || null,
     documento_cv: formData.get("documento_cv") === "on",
     documento_carnet: formData.get("documento_carnet") === "on",
     documento_contrato: formData.get("documento_contrato") === "on",
-    observaciones: String(formData.get("observaciones") ?? "").trim() || null,
+    observaciones: texto(formData.get("observaciones")) || null,
   };
 }
 
-export async function crearSecretaria(
-  _prevState: EstadoFormulario,
-  formData: FormData
-): Promise<EstadoFormulario> {
-  // Solo administración técnica o dirección pueden crear cuentas de secretaría.
-  const usuario = await obtenerUsuarioActual();
-  if (!usuario?.perfil?.activo || !["admin_db", "admin_contenido"].includes(usuario.perfil.rol)) {
-    return { error: "No tienes permiso para crear cuentas de secretaría." };
-  }
+function refrescar() {
+  revalidatePath("/admin-db", "layout");
+  revalidatePath("/admin-contenido", "layout");
+}
 
+export async function crearSecretaria(_prev: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
   const datos = leerDatosSecretaria(formData);
-  const nombreCompleto = String(formData.get("nombre_completo") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim();
-  const nombreUsuario = String(formData.get("nombre_usuario") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-
-  if (!nombreCompleto) return { error: "El nombre es obligatorio." };
-  if (!email || !REGEX_EMAIL.test(email)) return { error: "El correo electrónico no es válido." };
-  if (!REGEX_USUARIO.test(nombreUsuario)) {
-    return { error: "El nombre de usuario debe tener entre 3 y 30 caracteres (letras, números o guion bajo)." };
-  }
-  if (password.length < 8) return { error: "La contraseña debe tener al menos 8 caracteres." };
-
-  const supabase = await crearClienteServidor();
-  const { data: disponible } = await supabase.rpc("nombre_usuario_disponible", { nombre: nombreUsuario });
-  if (!disponible) return { error: "Ese nombre de usuario ya está en uso." };
-
-  let admin;
-  try {
-    admin = crearClienteAdmin();
-  } catch {
-    return { error: "Falta configurar la Service Role Key en el servidor." };
+  if (datos.fecha_inicio && datos.fecha_final && datos.fecha_final < datos.fecha_inicio) {
+    return { error: "La fecha final no puede ser anterior a la fecha de inicio.", campo: "fecha_final" };
   }
 
-  const { data: creado, error: errorCreacion } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { nombre_usuario: nombreUsuario, nombre_completo: nombreCompleto },
+  // Usuario ("nombre.secretaria") y contraseña automáticos; solo admin_db o dirección pueden crearla.
+  const cuenta = await crearCuentaPersonal({
+    rol: "secretaria",
+    nombres: texto(formData.get("nombres")),
+    apellidos: texto(formData.get("apellidos")),
+    email: texto(formData.get("email")),
+    passwordOpcional: texto(formData.get("password")),
   });
+  if (!cuenta.ok) return cuenta.error;
 
-  if (errorCreacion || !creado.user) {
-    if (errorCreacion?.message.toLowerCase().includes("already been registered")) {
-      return { error: "Ya existe una cuenta registrada con ese correo." };
-    }
-    return { error: "No se pudo crear la cuenta de la secretaria." };
-  }
-
-  const perfilId = creado.user.id;
-
-  const { error: errorRol } = await admin
-    .from("perfiles")
-    .update({ rol: "secretaria" })
-    .eq("id", perfilId);
-
-  const { error: errorSecretaria } = await admin
-    .from("secretarias")
-    .insert({ id: perfilId, ...datos });
-
-  if (errorRol || errorSecretaria) {
-    await admin.auth.admin.deleteUser(perfilId);
+  const admin = crearClienteAdmin();
+  const { error } = await admin.from("secretarias").insert({ id: cuenta.id, ...datos });
+  if (error) {
+    await deshacerCuenta(cuenta.id);
     return { error: "No se pudo registrar a la secretaria. Intenta nuevamente." };
   }
 
-  revalidatePath("/admin-db/usuarios");
-  redirect("/admin-db/usuarios");
+  refrescar();
+  return {
+    exito: `Secretaria registrada: ${cuenta.nombreCompleto}.`,
+    credenciales: cuenta.credenciales,
+    destino: "/admin-db/usuarios",
+  };
 }
 
 export async function actualizarSecretaria(
   id: string,
-  _prevState: EstadoFormulario,
+  _prev: EstadoFormulario,
   formData: FormData
 ): Promise<EstadoFormulario> {
   const datos = leerDatosSecretaria(formData);
+  if (datos.fecha_inicio && datos.fecha_final && datos.fecha_final < datos.fecha_inicio) {
+    return { error: "La fecha final no puede ser anterior a la fecha de inicio.", campo: "fecha_final" };
+  }
 
   const supabase = await crearClienteServidor();
   const { error } = await supabase.from("secretarias").update(datos).eq("id", id);
   if (error) return { error: "No se pudo actualizar a la secretaria." };
 
-  revalidatePath("/admin-db/usuarios");
+  refrescar();
   return { exito: "Datos actualizados correctamente." };
 }

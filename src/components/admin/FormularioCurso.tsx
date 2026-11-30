@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Campo, CampoSelect, CampoTextarea } from "@/components/ui/Campo";
 import { Boton } from "@/components/ui/Boton";
-import { Mensaje } from "@/components/ui/Mensaje";
+import { useFormularioEstable } from "@/components/ui/useFormularioEstable";
 import { DIAS_SEMANA } from "@/lib/dias-semana";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 import type { Curso, CursoHorario, Docente } from "@/types/database";
@@ -13,7 +13,6 @@ type AccionFormulario = (
   formData: FormData
 ) => Promise<EstadoFormulario>;
 
-const estadoInicial: EstadoFormulario = {};
 
 interface FilaHorario {
   dia: string;
@@ -41,7 +40,7 @@ export function FormularioCurso({
   /** Ruta a la que regresar tras crear (el servidor valida que sea permitida). */
   volver?: string;
 }) {
-  const [estado, accionFormulario, enProgreso] = useActionState(accion, estadoInicial);
+  const { alEnviar, enProgreso, modal } = useFormularioEstable(accion);
   const [filas, setFilas] = useState<FilaHorario[]>(
     horariosIniciales.length > 0
       ? horariosIniciales.map((h) => ({
@@ -57,10 +56,8 @@ export function FormularioCurso({
   }
 
   return (
-    <form action={accionFormulario} className="flex flex-col gap-6">
+    <form onSubmit={alEnviar} noValidate className="flex flex-col gap-6">
       {volver && <input type="hidden" name="volver" value={volver} />}
-      {estado.error && <Mensaje tipo="error" texto={estado.error} />}
-      {estado.exito && <Mensaje tipo="exito" texto={estado.exito} />}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Campo etiqueta="Nombre del curso" nombre="nombre" requerido defaultValue={valoresIniciales?.nombre} />
@@ -187,6 +184,7 @@ export function FormularioCurso({
           {enProgreso ? "Guardando..." : textoBoton}
         </Boton>
       </div>
+      {modal}
     </form>
   );
 }

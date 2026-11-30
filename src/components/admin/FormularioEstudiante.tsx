@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Campo, CampoSelect, CampoTextarea } from "@/components/ui/Campo";
 import { Boton } from "@/components/ui/Boton";
-import { Mensaje } from "@/components/ui/Mensaje";
+import { useFormularioEstable } from "@/components/ui/useFormularioEstable";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 import { ETIQUETAS_CONTACTO } from "@/lib/whatsapp";
 import type { Curso, Estudiante } from "@/types/database";
@@ -16,7 +16,6 @@ type AccionFormulario = (
   formData: FormData
 ) => Promise<EstadoFormulario>;
 
-const estadoInicial: EstadoFormulario = {};
 
 const OPCIONES_ESTADO_PAGO = [
   { valor: "activo", etiqueta: "Activo" },
@@ -37,7 +36,7 @@ export function FormularioEstudiante({
   telefonosIniciales?: ContactoTelefono[];
   textoBoton: string;
 }) {
-  const [estado, accionFormulario, enProgreso] = useActionState(accion, estadoInicial);
+  const { alEnviar, enProgreso, modal } = useFormularioEstable(accion);
   const [telefonos, setTelefonos] = useState<ContactoTelefono[]>(
     telefonosIniciales.length > 0 ? telefonosIniciales : [{ numero: "", etiqueta: "Madre" }]
   );
@@ -47,9 +46,7 @@ export function FormularioEstudiante({
   }
 
   return (
-    <form action={accionFormulario} className="flex flex-col gap-6">
-      {estado.error && <Mensaje tipo="error" texto={estado.error} />}
-      {estado.exito && <Mensaje tipo="exito" texto={estado.exito} />}
+    <form onSubmit={alEnviar} noValidate className="flex flex-col gap-6">
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Campo
@@ -234,6 +231,7 @@ export function FormularioEstudiante({
           {enProgreso ? "Guardando..." : textoBoton}
         </Boton>
       </div>
+      {modal}
     </form>
   );
 }

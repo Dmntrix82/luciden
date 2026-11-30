@@ -5,7 +5,7 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const REGEX_USUARIO = /^[a-zA-Z0-9_]{3,30}$/;
+const REGEX_USUARIO = /^[a-zA-Z0-9_.]{3,40}$/;
 const TIPOS_IMAGEN_PERMITIDOS = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const TAMANO_MAXIMO_BYTES = 3 * 1024 * 1024;
 
@@ -18,7 +18,7 @@ export async function actualizarPerfilPropio(
 
   if (!nombreCompleto) return { error: "El nombre completo es obligatorio." };
   if (!REGEX_USUARIO.test(nombreUsuario)) {
-    return { error: "El nombre de usuario debe tener entre 3 y 30 caracteres (letras, números o guion bajo)." };
+    return { error: "El nombre de usuario debe tener entre 3 y 40 caracteres (letras, números, punto o guion bajo)." };
   }
 
   const supabase = await crearClienteServidor();

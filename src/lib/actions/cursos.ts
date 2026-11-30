@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { refrescarPublico } from "@/lib/refrescar-publico";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -94,7 +93,7 @@ export async function crearCurso(
   formData: FormData
 ): Promise<EstadoFormulario> {
   const datos = leerDatosCurso(formData);
-  if (!datos.nombre) return { error: "El nombre del curso es obligatorio." };
+  if (!datos.nombre) return { error: "El nombre del curso es obligatorio.", campo: "nombre" };
 
   const horario = leerYValidarHorario(formData);
   if ("error" in horario) return { error: horario.error };
@@ -116,7 +115,10 @@ export async function crearCurso(
   revalidatePath("/admin-db/cursos");
   revalidatePath("/secretaria", "layout");
   refrescarPublico();
-  redirect(DESTINOS_CURSOS[String(formData.get("volver") ?? "")] ?? "/admin-db/cursos");
+  return {
+    exito: `Curso "${datos.nombre}" creado correctamente.`,
+    destino: DESTINOS_CURSOS[String(formData.get("volver") ?? "")] ?? "/admin-db/cursos",
+  };
 }
 
 export async function actualizarCurso(
@@ -125,7 +127,7 @@ export async function actualizarCurso(
   formData: FormData
 ): Promise<EstadoFormulario> {
   const datos = leerDatosCurso(formData);
-  if (!datos.nombre) return { error: "El nombre del curso es obligatorio." };
+  if (!datos.nombre) return { error: "El nombre del curso es obligatorio.", campo: "nombre" };
 
   const horario = leerYValidarHorario(formData);
   if ("error" in horario) return { error: horario.error };

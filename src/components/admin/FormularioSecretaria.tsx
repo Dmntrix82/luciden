@@ -1,18 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
 import { Campo, CampoContrasena, CampoTextarea } from "@/components/ui/Campo";
 import { Boton } from "@/components/ui/Boton";
-import { Mensaje } from "@/components/ui/Mensaje";
+import { useFormularioEstable } from "@/components/ui/useFormularioEstable";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 import type { Secretaria } from "@/types/database";
 
-type AccionFormulario = (
-  prevState: EstadoFormulario,
-  formData: FormData
-) => Promise<EstadoFormulario>;
-
-const estadoInicial: EstadoFormulario = {};
+type AccionFormulario = (prevState: EstadoFormulario, formData: FormData) => Promise<EstadoFormulario>;
 
 export function FormularioSecretaria({
   accion,
@@ -27,28 +21,25 @@ export function FormularioSecretaria({
   ocultarCuenta?: boolean;
   textoBoton: string;
 }) {
-  const [estado, accionFormulario, enProgreso] = useActionState(accion, estadoInicial);
+  const { alEnviar, enProgreso, modal } = useFormularioEstable(accion);
   const esNuevo = !valoresIniciales && !ocultarCuenta;
 
   return (
-    <form action={accionFormulario} className="flex flex-col gap-6">
-      {estado.error && <Mensaje tipo="error" texto={estado.error} />}
-      {estado.exito && <Mensaje tipo="exito" texto={estado.exito} />}
-
+    <form onSubmit={alEnviar} noValidate className="flex flex-col gap-6">
       {esNuevo ? (
-        <fieldset className="rounded-lg border border-gray-200 p-4">
-          <legend className="px-1 text-sm font-medium text-azul-oscuro">
-            Cuenta de acceso a la plataforma
-          </legend>
+        <fieldset className="rounded-2xl border border-sky-200 bg-sky-50/50 p-4">
+          <legend className="px-2 text-sm font-bold text-azul-oscuro">Cuenta de acceso a la plataforma</legend>
+          <p className="mb-3 text-sm text-gray-600">
+            El <b>usuario</b> (por ejemplo <code className="rounded bg-white px-1">daian.secretaria</code>) y la{" "}
+            <b>contraseña</b> se crean solos. Al guardar te los mostraremos para que los copies.
+          </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Campo etiqueta="Nombre completo" nombre="nombre_completo" requerido />
-            <Campo etiqueta="Nombre de usuario" nombre="nombre_usuario" requerido autoComplete="off" />
+            <Campo etiqueta="Nombres" nombre="nombres" requerido placeholder="Ej. Daian Yoselin" autoComplete="off" />
+            <Campo etiqueta="Apellidos" nombre="apellidos" placeholder="Ej. Pocoma Mamani" autoComplete="off" />
             <Campo etiqueta="Correo electrónico" nombre="email" type="email" requerido autoComplete="off" />
             <CampoContrasena
-              etiqueta="Contraseña (mínimo 8 caracteres)"
+              etiqueta="Contraseña (opcional: si la dejas vacía se crea una)"
               nombre="password"
-              requerido
-              minLength={8}
               autoComplete="new-password"
             />
           </div>
@@ -60,25 +51,11 @@ export function FormularioSecretaria({
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Campo
-          etiqueta="Carnet de identidad"
-          nombre="carnet_identidad"
-          defaultValue={valoresIniciales?.carnet_identidad ?? undefined}
-        />
+        <Campo etiqueta="Carnet de identidad" nombre="carnet_identidad" defaultValue={valoresIniciales?.carnet_identidad ?? undefined} />
         <Campo etiqueta="Celular" nombre="celular" defaultValue={valoresIniciales?.celular ?? undefined} />
         <Campo etiqueta="Dirección" nombre="direccion" defaultValue={valoresIniciales?.direccion ?? undefined} />
-        <Campo
-          etiqueta="Fecha de inicio"
-          nombre="fecha_inicio"
-          type="date"
-          defaultValue={valoresIniciales?.fecha_inicio ?? undefined}
-        />
-        <Campo
-          etiqueta="Fecha final"
-          nombre="fecha_final"
-          type="date"
-          defaultValue={valoresIniciales?.fecha_final ?? undefined}
-        />
+        <Campo etiqueta="Fecha de inicio" nombre="fecha_inicio" type="date" defaultValue={valoresIniciales?.fecha_inicio ?? undefined} />
+        <Campo etiqueta="Fecha final" nombre="fecha_final" type="date" defaultValue={valoresIniciales?.fecha_final ?? undefined} />
       </div>
 
       <div>
@@ -89,21 +66,11 @@ export function FormularioSecretaria({
             CV
           </label>
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="documento_carnet"
-              defaultChecked={valoresIniciales?.documento_carnet}
-              className="h-4 w-4"
-            />
+            <input type="checkbox" name="documento_carnet" defaultChecked={valoresIniciales?.documento_carnet} className="h-4 w-4" />
             Carnet
           </label>
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="documento_contrato"
-              defaultChecked={valoresIniciales?.documento_contrato}
-              className="h-4 w-4"
-            />
+            <input type="checkbox" name="documento_contrato" defaultChecked={valoresIniciales?.documento_contrato} className="h-4 w-4" />
             Contrato
           </label>
         </div>
@@ -120,6 +87,7 @@ export function FormularioSecretaria({
           {enProgreso ? "Guardando..." : textoBoton}
         </Boton>
       </div>
+      {modal}
     </form>
   );
 }

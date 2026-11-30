@@ -7,9 +7,23 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { clavesDeIntento, ipDelCliente, limpiarFallos, minutosBloqueado, registrarFallo } from "@/lib/seguridad-login";
 import type { Rol } from "@/types/database";
 
+/** Datos de acceso recién creados: se muestran UNA vez para que se copien y guarden. */
+export interface CredencialesNuevas {
+  nombre: string;
+  rol: string;
+  usuario: string;
+  correo: string;
+  password: string;
+}
+
 export interface EstadoFormulario {
   error?: string;
   exito?: string;
+  /** Nombre (atributo name) del campo con el problema: se ilumina y recibe el foco. */
+  campo?: string;
+  /** Página a la que ir al cerrar la ventana de éxito. */
+  destino?: string;
+  credenciales?: CredencialesNuevas;
 }
 
 export interface EstadoLogin extends EstadoFormulario {

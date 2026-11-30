@@ -1,25 +1,33 @@
 import type { Metadata } from "next";
-import { FormularioEstudiante } from "@/components/admin/FormularioEstudiante";
-import { crearEstudiante } from "@/lib/actions/estudiantes";
+import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { hoyBolivia } from "@/lib/bolivia";
+import { inscribirEstudiante } from "@/lib/actions/secretaria";
+import { FormularioInscripcion } from "@/components/panel/FormularioInscripcion";
+import { TituloPagina } from "@/components/panel/Piezas";
 
-export const metadata: Metadata = { title: "Nuevo estudiante — Admin DB" };
+export const metadata: Metadata = { title: "Nuevo estudiante — Administración" };
 
 export default async function PaginaNuevoEstudiante() {
   const supabase = await crearClienteServidor();
   const { data: cursos } = await supabase
     .from("cursos")
-    .select("*")
+    .select("id, nombre, precio_mensual")
     .eq("activo", true)
     .order("nombre");
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-6">
-      <h1 className="mb-6 text-xl font-semibold text-azul-oscuro">Registrar nuevo estudiante</h1>
-      <FormularioEstudiante
-        accion={crearEstudiante}
+    <div className="flex flex-col gap-2">
+      <Link href="/admin-db/usuarios" className="text-sm font-bold text-azul-brillante hover:underline">
+        ← Volver a gestión de usuarios
+      </Link>
+      <TituloPagina titulo="Registrar estudiante" descripcion="Es una ficha de matrícula: los estudiantes no tienen cuenta de acceso." />
+      <FormularioInscripcion
+        accion={inscribirEstudiante}
         cursos={cursos ?? []}
-        textoBoton="Registrar estudiante"
+        hoy={hoyBolivia()}
+        textoBoton="✔ Registrar estudiante"
+        volver="/admin-db/usuarios"
       />
     </div>
   );

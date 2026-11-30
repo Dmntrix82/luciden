@@ -2,8 +2,73 @@
 
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import type { EstadoFormulario } from "@/lib/actions/auth";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
+import { crearCuentaPersonal, generarContrasena, NOMBRE_ROL } from "@/lib/usuarios-personal";
+import type { CredencialesNuevas, EstadoFormulario } from "@/lib/actions/auth";
 import type { Rol } from "@/types/database";
+
+const texto = (v: FormDataEntryValue | null) => String(v ?? "").trim();
+
+/** Solo el administrador de base de datos crea directores/as. */
+export async function crearDirector(_prev: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+  const cuenta = await crearCuentaPersonal({
+    rol: "admin_contenido",
+    nombres: texto(formData.get("nombres")),
+    apellidos: texto(formData.get("apellidos")),
+    email: texto(formData.get("email")),
+    passwordOpcional: texto(formData.get("password")),
+  });
+  if (!cuenta.ok) return cuenta.error;
+
+  revalidatePath("/admin-db", "layout");
+  return {
+    exito: `Director/a registrado: ${cuenta.nombreCompleto}.`,
+    credenciales: cuenta.credenciales,
+    destino: "/admin-db/usuarios",
+  };
+}
+
+/** Genera una contraseña nueva para una cuenta y la devuelve UNA vez para copiarla. */
+export async function restablecerContrasena(
+  perfilId: string
+): Promise<{ error?: string; credenciales?: CredencialesNuevas }> {
+  const usuario = await obtenerUsuarioActual();
+  if (usuario?.perfil?.rol !== "admin_db" || !usuario.perfil.activo) {
+    return { error: "Solo el administrador de base de datos puede restablecer contraseñas." };
+  }
+
+  let admin;
+  try {
+    admin = crearClienteAdmin();
+  } catch {
+    return { error: "Falta configurar la clave de servicio en el servidor." };
+  }
+
+  const { data: perfil } = await admin
+    .from("perfiles")
+    .select("nombre_completo, nombre_usuario, rol")
+    .eq("id", perfilId)
+    .single();
+  if (!perfil) return { error: "No se encontró la cuenta." };
+
+  const { data: autenticacion } = await admin.auth.admin.getUserById(perfilId);
+  const correo = autenticacion?.user?.email ?? "";
+
+  const password = generarContrasena();
+  const { error } = await admin.auth.admin.updateUserById(perfilId, { password });
+  if (error) return { error: "No se pudo restablecer la contraseña. Intenta nuevamente." };
+
+  return {
+    credenciales: {
+      nombre: perfil.nombre_completo ?? "(sin nombre)",
+      rol: NOMBRE_ROL[perfil.rol] ?? perfil.rol,
+      usuario: perfil.nombre_usuario ?? correo,
+      correo,
+      password,
+    },
+  };
+}
 
 export async function cambiarRolUsuario(
   perfilId: string,

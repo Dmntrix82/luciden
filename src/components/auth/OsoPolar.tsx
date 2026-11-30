@@ -31,7 +31,7 @@ export function OsoPolar({
 
   return (
     <svg
-      viewBox="0 0 200 190"
+      viewBox="0 0 200 200"
       className={`oso ${className}`}
       data-estado={estado}
       style={{ ...estilo, ...style }}

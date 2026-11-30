@@ -40,18 +40,26 @@ export function FormularioLogin() {
   const tocarCampo = () => setErrorVisto(estado);
 
   return (
-    <div className="flex w-full max-w-[26rem] flex-col items-center" style={{ ["--oso" as string]: "clamp(84px, 17dvh, 160px)" }}>
-      <OsoPolar
-        estado={oso}
-        mirar={Math.min(largo / 26, 1)}
-        className="relative z-10 drop-shadow-[0_10px_18px_rgba(2,20,80,0.35)]"
-        style={{ width: "var(--oso)", marginBottom: "calc(var(--oso) * -0.17)" }}
-      />
+    <div
+      className="grid w-full max-w-md grid-cols-1 items-center justify-items-center gap-3 [--oso:clamp(96px,24dvh,190px)] lg:max-w-5xl lg:grid-cols-[1fr_26rem] lg:gap-16 lg:[--oso:clamp(200px,46dvh,380px)]"
+    >
+      {/* Mascota: va dentro de un medallón, así nunca se sale de su caja ni toca la tarjeta */}
+      <div className="flex flex-col items-center gap-4 lg:gap-6">
+        <div
+          className="relative shrink-0 overflow-hidden rounded-full bg-gradient-to-b from-sky-200 via-sky-100 to-white shadow-2xl shadow-azul-oscuro/50 ring-[6px] ring-white/90"
+          style={{ width: "var(--oso)", height: "var(--oso)" }}
+        >
+          <OsoPolar estado={oso} mirar={Math.min(largo / 26, 1)} className="h-full w-full" />
+        </div>
+        <div className="hidden text-center text-white lg:block [@media(max-height:620px)]:!hidden">
+          <p className="text-3xl font-extrabold drop-shadow">¡Hola de nuevo!</p>
+          <p className="mx-auto mt-2 max-w-xs text-base text-white/85">
+            Estudiantes, cobros y asistencia en un solo lugar. Ingresa para empezar tu día.
+          </p>
+        </div>
+      </div>
 
-      <div
-        className="entrada relative w-full rounded-3xl bg-white/95 px-5 pb-5 shadow-2xl shadow-azul-oscuro/40 ring-1 ring-white/60 backdrop-blur sm:px-8"
-        style={{ paddingTop: "calc(var(--oso) * 0.17 + 0.9rem)" }}
-      >
+      <div className="entrada relative w-full rounded-3xl bg-white/95 px-5 pb-5 pt-6 shadow-2xl shadow-azul-oscuro/40 ring-1 ring-white/60 backdrop-blur sm:px-8 sm:pt-8">
         <h1 className="text-center text-2xl font-extrabold text-azul-oscuro">Iniciar sesión</h1>
         <p className="mt-0.5 text-center text-sm text-gray-500 [@media(max-height:500px)]:hidden">Acceso del personal del instituto</p>
 

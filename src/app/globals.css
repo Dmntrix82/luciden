@@ -628,15 +628,15 @@ dialog.modal[open]::backdrop {
   --sube: -2px;
 }
 
-/* Contraseña visible: una pata baja y asoma un ojo */
+/* Contraseña visible: la pata derecha baja, asoma el ojo derecho y mira hacia la derecha */
 .oso[data-estado="peek"] .oso-pata.izq {
-  transform: translate(-6px, -30px) rotate(-14deg);
+  transform: translate(3px, -88px) rotate(8deg);
 }
 .oso[data-estado="peek"] .oso-pata.der {
-  transform: translate(-3px, -88px) rotate(-8deg);
+  transform: translate(6px, -30px) rotate(14deg);
 }
 .oso[data-estado="peek"] .oso-ojos {
-  transform: translate(-3px, 2px);
+  transform: translate(4px, 2px);
 }
 
 /* Cargando */
@@ -759,5 +759,146 @@ dialog.modal[open]::backdrop {
   .oso .oso-pata,
   .oso .oso-cabeza {
     transition-duration: 0.01ms;
+  }
+}
+
+/* ============ Campo con problema: se ilumina en rojo y su bloque se resalta ============ */
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: #dc2626 !important;
+  background-color: #fef2f2 !important;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.22) !important;
+  animation: campo-error 0.45s ease-in-out;
+}
+label:has([aria-invalid="true"]),
+div:has(> [aria-invalid="true"]) > label {
+  color: #b91c1c;
+}
+@keyframes campo-error {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  45% {
+    transform: translateX(6px);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  input[aria-invalid="true"],
+  select[aria-invalid="true"],
+  textarea[aria-invalid="true"] {
+    animation: none;
+  }
+}
+
+/* ============ Ventanas emergentes de resultado (éxito / error) ============ */
+
+.popup-entrar {
+  animation: popup-entrar 0.55s cubic-bezier(0.22, 1.4, 0.4, 1) both;
+}
+@keyframes popup-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.popup-anillo {
+  animation: popup-anillo 1.8s ease-out infinite;
+}
+@keyframes popup-anillo {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+.popup-icono {
+  animation: popup-icono 0.6s 0.15s cubic-bezier(0.34, 1.6, 0.5, 1) both;
+}
+@keyframes popup-icono {
+  from {
+    transform: scale(0) rotate(-40deg);
+  }
+  to {
+    transform: scale(1) rotate(0);
+  }
+}
+.popup-trazo {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: popup-trazo 0.5s 0.45s ease-out forwards;
+}
+@keyframes popup-trazo {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.popup-sacudir {
+  animation: popup-icono 0.6s 0.15s cubic-bezier(0.34, 1.6, 0.5, 1) both, popup-vibrar 0.5s 0.7s ease-in-out;
+}
+@keyframes popup-vibrar {
+  0%,
+  100% {
+    translate: 0;
+  }
+  25% {
+    translate: -5px;
+  }
+  60% {
+    translate: 5px;
+  }
+}
+.popup-confeti {
+  position: absolute;
+  top: -10px;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: popup-confeti 2.4s var(--retraso, 0s) ease-in forwards;
+}
+@keyframes popup-confeti {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx, 0px), 230px, 0) rotate(var(--giro, 540deg));
+  }
+}
+.popup-brillo {
+  background-size: 200% 100%;
+  animation: login-brillo 3s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .popup-entrar,
+  .popup-anillo,
+  .popup-icono,
+  .popup-trazo,
+  .popup-sacudir,
+  .popup-confeti,
+  .popup-brillo {
+    animation: none !important;
+  }
+  .popup-trazo {
+    stroke-dashoffset: 0;
+  }
+  .popup-confeti {
+    display: none;
   }
 }
