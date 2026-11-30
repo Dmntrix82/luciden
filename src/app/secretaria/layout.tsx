@@ -1,30 +1,36 @@
-import Link from "next/link";
-import { cerrarSesion } from "@/lib/actions/auth";
-import { Boton } from "@/components/ui/Boton";
-import { Logo } from "@/components/ui/Logo";
+import { PanelEstructura } from "@/components/panel/PanelEstructura";
+import { crearClienteServidor } from "@/lib/supabase/server";
+import {
+  IconoBirrete,
+  IconoBolsa,
+  IconoCalendario,
+  IconoCasa,
+  IconoLibro,
+} from "@/components/ui/IconosEducativos";
 
-export default function LayoutSecretaria({ children }: { children: React.ReactNode }) {
+export default async function LayoutSecretaria({ children }: { children: React.ReactNode }) {
+  const supabase = await crearClienteServidor();
+  const { count } = await supabase
+    .from("solicitudes_material")
+    .select("id", { count: "exact", head: true })
+    .eq("estado", "pendiente");
+
+  const enlaces = [
+    { href: "/secretaria", etiqueta: "Inicio", exacto: true, icono: <IconoCasa className="h-4 w-4" /> },
+    { href: "/secretaria/estudiantes", etiqueta: "Estudiantes", icono: <IconoBirrete className="h-4 w-4" /> },
+    { href: "/secretaria/cursos", etiqueta: "Cursos", icono: <IconoCalendario className="h-4 w-4" /> },
+    { href: "/secretaria/docentes", etiqueta: "Docentes", icono: <IconoLibro className="h-4 w-4" /> },
+    {
+      href: "/secretaria/solicitudes",
+      etiqueta: "Solicitudes",
+      icono: <IconoBolsa className="h-4 w-4" />,
+      insignia: count ?? 0,
+    },
+  ];
+
   return (
-    <div className="flex min-h-screen flex-col bg-gris-claro">
-      <header className="border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4">
-          <Link href="/secretaria" className="flex items-center gap-3">
-            <Logo tamano="sm" />
-            <span className="hidden text-sm text-gray-400 sm:inline">Secretaría</span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link href="/mi-perfil">
-              <Boton variante="fantasma">Mi perfil</Boton>
-            </Link>
-            <form action={cerrarSesion}>
-              <Boton type="submit" variante="fantasma">
-                Cerrar sesión
-              </Boton>
-            </form>
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">{children}</main>
-    </div>
+    <PanelEstructura etiqueta="Secretaría" logoHref="/secretaria" enlaces={enlaces} verPublico="secretaria">
+      {children}
+    </PanelEstructura>
   );
 }

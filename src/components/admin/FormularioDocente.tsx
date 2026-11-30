@@ -20,18 +20,22 @@ export function FormularioDocente({
   ocultarNombre,
   ocultarCuenta,
   textoBoton,
+  volver,
 }: {
   accion: AccionFormulario;
   valoresIniciales?: Docente;
   ocultarNombre?: boolean;
   ocultarCuenta?: boolean;
   textoBoton: string;
+  /** Ruta a la que regresar tras crear (el servidor valida que sea permitida). */
+  volver?: string;
 }) {
   const [estado, accionFormulario, enProgreso] = useActionState(accion, estadoInicial);
   const esNuevo = !valoresIniciales && !ocultarCuenta;
 
   return (
     <form action={accionFormulario} className="flex flex-col gap-6">
+      {volver && <input type="hidden" name="volver" value={volver} />}
       {estado.error && <Mensaje tipo="error" texto={estado.error} />}
       {estado.exito && <Mensaje tipo="exito" texto={estado.exito} />}
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
-import { TarjetaCurso } from "@/components/publico/TarjetaCurso";
+import { ListaCursos } from "@/components/publico/ListaCursos";
 import { obtenerCursosPublicos } from "@/lib/cursos-publico";
 
 export const metadata: Metadata = { title: "Mi cuenta — Instituto LUCIDEN" };
@@ -35,15 +35,7 @@ export default async function PaginaCliente() {
 
       <section>
         <h2 className="text-xl font-semibold text-azul-oscuro">Cursos disponibles</h2>
-        {cursos.length === 0 ? (
-          <p className="mt-4 text-gray-500">Todavía no hay cursos publicados.</p>
-        ) : (
-          <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2">
-            {cursos.map((curso) => (
-              <TarjetaCurso key={curso.id} curso={curso} />
-            ))}
-          </div>
-        )}
+        <ListaCursos cursos={cursos} whatsapp="" conFiltros={false} />
       </section>
     </div>
   );

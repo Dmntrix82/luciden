@@ -28,9 +28,9 @@ export type Estudiante = {
   apellido_paterno: string;
   apellido_materno: string;
   nombres: string;
-  sexo: Sexo;
-  fecha_nacimiento: string;
-  cedula_identidad: string;
+  sexo: Sexo | null;
+  fecha_nacimiento: string | null;
+  cedula_identidad: string | null;
   fecha_inscripcion: string;
   fecha_inicio: string | null;
   fecha_final: string | null;
@@ -40,9 +40,50 @@ export type Estudiante = {
   abandono: boolean;
   mensualidad: number;
   observaciones: string | null;
+  direccion: string | null;
+  correo: string | null;
+  colegio: string | null;
   created_at: string;
   updated_at: string;
   created_by: string | null;
+};
+
+export type IntentoLogin = {
+  clave: string;
+  intentos: number;
+  primer_intento: string;
+  bloqueado_hasta: string | null;
+};
+
+export type EstudianteCurso = {
+  estudiante_id: string;
+  curso_id: string;
+  created_at: string;
+};
+
+export type EstudianteAutorizado = {
+  id: string;
+  estudiante_id: string;
+  nombre: string;
+  parentesco: string | null;
+  cedula_identidad: string | null;
+  telefono: string | null;
+  created_at: string;
+};
+
+export type EstadoSolicitud = "pendiente" | "atendida" | "rechazada";
+
+export type SolicitudMaterial = {
+  id: string;
+  docente_id: string;
+  curso_id: string | null;
+  descripcion: string;
+  estado: EstadoSolicitud;
+  respuesta: string | null;
+  es_demo: boolean;
+  created_at: string;
+  atendida_en: string | null;
+  atendida_por: string | null;
 };
 
 export type EstudianteTelefono = {
@@ -66,7 +107,29 @@ export type Docente = {
   documento_carnet: boolean;
   documento_contrato: boolean;
   observaciones: string | null;
+  codigo_asistencia: string | null;
   created_at: string;
+  updated_at: string;
+};
+
+export type EquipoPublico = {
+  id: string;
+  tipo: "directora" | "secretaria" | "docente";
+  docente_id: string | null;
+  nombre: string;
+  cargo: string | null;
+  especialidad: string | null;
+  experiencia_anios: number | null;
+  biografia: string | null;
+  foto_url: string | null;
+  orden: number;
+  visible: boolean;
+  created_at: string;
+};
+
+export type DocenteSueldo = {
+  docente_id: string;
+  monto_mensual: number;
   updated_at: string;
 };
 
@@ -95,8 +158,38 @@ export type Curso = {
   fecha_inicio_clases: string | null;
   fecha_fin_clases: string | null;
   activo: boolean;
+  edad_minima: number | null;
+  edad_maxima: number | null;
+  temario: string | null;
+  requisitos: string | null;
+  materiales: string | null;
+  aula: string | null;
+  cupo_total: number | null;
+  precio_mensual: number | null;
+  duracion: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type CursoPublico = {
+  id: string;
+  nombre: string;
+  informacion: string | null;
+  imagen_url: string | null;
+  fecha_inicio_clases: string | null;
+  fecha_fin_clases: string | null;
+  edad_minima: number | null;
+  edad_maxima: number | null;
+  temario: string | null;
+  requisitos: string | null;
+  materiales: string | null;
+  aula: string | null;
+  cupo_total: number | null;
+  precio_mensual: number | null;
+  duracion: string | null;
+  docente_id: string | null;
+  docente_nombre: string | null;
+  ocupados: number;
 };
 
 export type CursoHorario = {
@@ -124,6 +217,7 @@ export type AsistenciaDocente = {
   docente_id: string;
   fecha: string;
   hora_llegada: string;
+  hora_salida: string | null;
   registrado_por: string | null;
   created_at: string;
 };
@@ -200,8 +294,8 @@ export type Database = {
       >;
       estudiantes: Tabla<
         Estudiante,
-        Omit<Estudiante, "id" | "created_at" | "updated_at" | "created_by" | "curso" | "abandono"> &
-          Partial<Pick<Estudiante, "id" | "created_by" | "curso" | "abandono">>,
+        Omit<Estudiante, "id" | "created_at" | "updated_at" | "created_by" | "curso" | "abandono" | "direccion" | "correo" | "colegio"> &
+          Partial<Pick<Estudiante, "id" | "created_by" | "curso" | "abandono" | "direccion" | "correo" | "colegio">>,
         Partial<Omit<Estudiante, "id" | "created_at" | "updated_at">>,
         [
           {
@@ -213,6 +307,28 @@ export type Database = {
           },
         ]
       >;
+      intentos_login: Tabla<
+        IntentoLogin,
+        Pick<IntentoLogin, "clave"> & Partial<Omit<IntentoLogin, "clave">>,
+        Partial<Omit<IntentoLogin, "clave">>
+      >;
+      estudiante_cursos: Tabla<
+        EstudianteCurso,
+        Pick<EstudianteCurso, "estudiante_id" | "curso_id">,
+        Partial<EstudianteCurso>
+      >;
+      estudiante_autorizados: Tabla<
+        EstudianteAutorizado,
+        Pick<EstudianteAutorizado, "estudiante_id" | "nombre"> &
+          Partial<Omit<EstudianteAutorizado, "estudiante_id" | "nombre" | "created_at">>,
+        Partial<Omit<EstudianteAutorizado, "id" | "created_at">>
+      >;
+      solicitudes_material: Tabla<
+        SolicitudMaterial,
+        Pick<SolicitudMaterial, "docente_id" | "descripcion"> &
+          Partial<Omit<SolicitudMaterial, "docente_id" | "descripcion" | "created_at">>,
+        Partial<Omit<SolicitudMaterial, "id" | "created_at">>
+      >;
       estudiante_telefonos: Tabla<
         EstudianteTelefono,
         Omit<EstudianteTelefono, "id" | "created_at" | "etiqueta"> &
@@ -221,9 +337,19 @@ export type Database = {
       >;
       docentes: Tabla<
         Docente,
-        Omit<Docente, "id" | "created_at" | "updated_at" | "perfil_id"> &
-          Partial<Pick<Docente, "id" | "perfil_id">>,
+        Omit<Docente, "id" | "created_at" | "updated_at" | "perfil_id" | "codigo_asistencia"> &
+          Partial<Pick<Docente, "id" | "perfil_id" | "codigo_asistencia">>,
         Partial<Omit<Docente, "id" | "created_at" | "updated_at">>
+      >;
+      equipo_publico: Tabla<
+        EquipoPublico,
+        Pick<EquipoPublico, "tipo" | "nombre"> & Partial<Omit<EquipoPublico, "tipo" | "nombre" | "created_at">>,
+        Partial<Omit<EquipoPublico, "id" | "created_at">>
+      >;
+      docente_sueldos: Tabla<
+        DocenteSueldo,
+        Pick<DocenteSueldo, "docente_id"> & Partial<Omit<DocenteSueldo, "docente_id">>,
+        Partial<Omit<DocenteSueldo, "docente_id">>
       >;
       secretarias: Tabla<
         Secretaria,
@@ -232,8 +358,8 @@ export type Database = {
       >;
       cursos: Tabla<
         Curso,
-        Omit<Curso, "id" | "created_at" | "updated_at" | "imagen_url" | "horario"> &
-          Partial<Pick<Curso, "id" | "imagen_url" | "horario">>,
+        Pick<Curso, "nombre" | "docente_id" | "informacion" | "fecha_inicio_clases" | "fecha_fin_clases" | "activo"> &
+          Partial<Omit<Curso, "created_at" | "updated_at">>,
         Partial<Omit<Curso, "id" | "created_at" | "updated_at">>,
         [
           {
@@ -267,8 +393,8 @@ export type Database = {
       >;
       asistencia_docentes: Tabla<
         AsistenciaDocente,
-        Omit<AsistenciaDocente, "id" | "created_at" | "hora_llegada" | "registrado_por"> &
-          Partial<Pick<AsistenciaDocente, "id" | "hora_llegada" | "registrado_por">>,
+        Omit<AsistenciaDocente, "id" | "created_at" | "hora_llegada" | "hora_salida" | "registrado_por"> &
+          Partial<Pick<AsistenciaDocente, "id" | "hora_llegada" | "hora_salida" | "registrado_por">>,
         Partial<Omit<AsistenciaDocente, "id" | "created_at">>
       >;
       calificaciones: Tabla<
@@ -304,6 +430,14 @@ export type Database = {
       correo_por_usuario: {
         Args: { p_usuario: string };
         Returns: string | null;
+      };
+      cursos_publicos: {
+        Args: Record<string, never>;
+        Returns: CursoPublico[];
+      };
+      actualizar_codigo_docente: {
+        Args: { p_docente: string; p_codigo: string | null };
+        Returns: undefined;
       };
       rol_actual: {
         Args: Record<string, never>;

@@ -30,6 +30,6 @@ export function columnaOrdenValida(ordenar: string | undefined): string {
 }
 
 export function expresionBusqueda(termino: string): string {
-  const limpio = termino.replace(/[%,]/g, "");
+  const limpio = termino.replace(/[%,().*:"\\]/g, " ").trim().slice(0, 60);
   return CAMPOS_BUSQUEDA.map((campo) => `${campo}.ilike.%${limpio}%`).join(",");
 }

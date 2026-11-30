@@ -6,7 +6,10 @@ import { Campo, CampoSelect, CampoTextarea } from "@/components/ui/Campo";
 import { Boton } from "@/components/ui/Boton";
 import { Mensaje } from "@/components/ui/Mensaje";
 import type { EstadoFormulario } from "@/lib/actions/auth";
+import { ETIQUETAS_CONTACTO } from "@/lib/whatsapp";
 import type { Curso, Estudiante } from "@/types/database";
+
+export type ContactoTelefono = { numero: string; etiqueta: string };
 
 type AccionFormulario = (
   prevState: EstadoFormulario,
@@ -31,16 +34,16 @@ export function FormularioEstudiante({
   accion: AccionFormulario;
   valoresIniciales?: Estudiante;
   cursos: Curso[];
-  telefonosIniciales?: string[];
+  telefonosIniciales?: ContactoTelefono[];
   textoBoton: string;
 }) {
   const [estado, accionFormulario, enProgreso] = useActionState(accion, estadoInicial);
-  const [telefonos, setTelefonos] = useState<string[]>(
-    telefonosIniciales.length > 0 ? telefonosIniciales : [""]
+  const [telefonos, setTelefonos] = useState<ContactoTelefono[]>(
+    telefonosIniciales.length > 0 ? telefonosIniciales : [{ numero: "", etiqueta: "Madre" }]
   );
 
-  function actualizarTelefono(indice: number, valor: string) {
-    setTelefonos((actuales) => actuales.map((t, i) => (i === indice ? valor : t)));
+  function actualizarTelefono(indice: number, cambios: Partial<ContactoTelefono>) {
+    setTelefonos((actuales) => actuales.map((t, i) => (i === indice ? { ...t, ...cambios } : t)));
   }
 
   return (
@@ -59,7 +62,7 @@ export function FormularioEstudiante({
           etiqueta="Cédula de identidad"
           nombre="cedula_identidad"
           requerido
-          defaultValue={valoresIniciales?.cedula_identidad}
+          defaultValue={valoresIniciales?.cedula_identidad ?? undefined}
         />
         <Campo
           etiqueta="Apellido paterno"
@@ -83,7 +86,7 @@ export function FormularioEstudiante({
           etiqueta="Sexo"
           nombre="sexo"
           requerido
-          defaultValue={valoresIniciales?.sexo}
+          defaultValue={valoresIniciales?.sexo ?? undefined}
           opciones={[
             { valor: "Masculino", etiqueta: "Masculino" },
             { valor: "Femenino", etiqueta: "Femenino" },
@@ -94,7 +97,7 @@ export function FormularioEstudiante({
           nombre="fecha_nacimiento"
           type="date"
           requerido
-          defaultValue={valoresIniciales?.fecha_nacimiento}
+          defaultValue={valoresIniciales?.fecha_nacimiento ?? undefined}
         />
 
         {cursos.length === 0 ? (
@@ -168,15 +171,30 @@ export function FormularioEstudiante({
       </label>
 
       <div>
-        <label className="text-sm font-medium text-gray-700">Números de celular / referencia</label>
+        <label className="text-sm font-medium text-gray-700">Contactos (celular / WhatsApp)</label>
+        <p className="text-xs text-gray-500">
+          Indica de quién es cada número: así se podrá enviar el aviso de pago por WhatsApp a la persona correcta.
+        </p>
         <div className="mt-2 flex flex-col gap-2">
           {telefonos.map((telefono, indice) => (
             <div key={indice} className="flex gap-2">
+              <select
+                name="etiquetas"
+                value={telefono.etiqueta}
+                onChange={(e) => actualizarTelefono(indice, { etiqueta: e.target.value })}
+                className="rounded-md border border-gray-300 bg-white px-2 py-2 text-sm focus:border-azul-medio focus:outline-none focus:ring-2 focus:ring-azul-medio/30"
+              >
+                {ETIQUETAS_CONTACTO.map((et) => (
+                  <option key={et} value={et}>
+                    {et}
+                  </option>
+                ))}
+              </select>
               <input
                 type="tel"
                 name="telefonos"
-                value={telefono}
-                onChange={(e) => actualizarTelefono(indice, e.target.value)}
+                value={telefono.numero}
+                onChange={(e) => actualizarTelefono(indice, { numero: e.target.value })}
                 placeholder="Ej. 700 00000"
                 className="w-full max-w-xs rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-azul-medio focus:outline-none focus:ring-2 focus:ring-azul-medio/30"
               />
@@ -197,7 +215,7 @@ export function FormularioEstudiante({
               type="button"
               variante="secundario"
               className="px-3 py-1.5 text-xs"
-              onClick={() => setTelefonos((actuales) => [...actuales, ""])}
+              onClick={() => setTelefonos((actuales) => [...actuales, { numero: "", etiqueta: "Padre" }])}
             >
               + Agregar otro número
             </Boton>

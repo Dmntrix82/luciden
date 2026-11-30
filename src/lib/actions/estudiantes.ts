@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { refrescarPublico } from "@/lib/refrescar-publico";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 import type { EstadoPago, Sexo } from "@/types/database";
@@ -26,11 +27,12 @@ function leerDatosEstudiante(formData: FormData) {
   };
 }
 
-function leerTelefonos(formData: FormData): string[] {
+function leerTelefonos(formData: FormData): { numero: string; etiqueta: string | null }[] {
+  const etiquetas = formData.getAll("etiquetas").map((valor) => String(valor).trim());
   return formData
     .getAll("telefonos")
-    .map((valor) => String(valor).trim())
-    .filter((valor) => valor.length > 0);
+    .map((valor, i) => ({ numero: String(valor).trim(), etiqueta: etiquetas[i] || null }))
+    .filter((t) => t.numero.length > 0);
 }
 
 const ESTADOS_PAGO_VALIDOS = ["activo", "pago_pendiente", "desactivado"];
@@ -81,13 +83,13 @@ function mensajeErrorBaseDeDatos(error: { code?: string; message: string }) {
 async function sincronizarTelefonos(
   supabase: Awaited<ReturnType<typeof crearClienteServidor>>,
   estudianteId: string,
-  telefonos: string[]
+  telefonos: { numero: string; etiqueta: string | null }[]
 ) {
   await supabase.from("estudiante_telefonos").delete().eq("estudiante_id", estudianteId);
   if (telefonos.length === 0) return;
   await supabase
     .from("estudiante_telefonos")
-    .insert(telefonos.map((numero) => ({ estudiante_id: estudianteId, numero })));
+    .insert(telefonos.map((t) => ({ estudiante_id: estudianteId, numero: t.numero, etiqueta: t.etiqueta })));
 }
 
 export async function crearEstudiante(
@@ -115,6 +117,7 @@ export async function crearEstudiante(
   await sincronizarTelefonos(supabase, nuevo.id, leerTelefonos(formData));
 
   revalidatePath("/admin-db/estudiantes");
+  refrescarPublico();
   redirect("/admin-db/estudiantes");
 }
 
@@ -143,6 +146,7 @@ export async function actualizarEstudiante(
   await sincronizarTelefonos(supabase, id, leerTelefonos(formData));
 
   revalidatePath("/admin-db/estudiantes");
+  refrescarPublico();
   revalidatePath(`/admin-db/estudiantes/${id}`);
   return { exito: "Estudiante actualizado correctamente." };
 }
@@ -153,5 +157,6 @@ export async function eliminarEstudiante(id: string) {
   if (error) return { error: "No se pudo eliminar el estudiante." };
 
   revalidatePath("/admin-db/estudiantes");
+  refrescarPublico();
   return { exito: "Estudiante eliminado." };
 }

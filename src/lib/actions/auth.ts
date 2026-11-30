@@ -3,11 +3,18 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { clavesDeIntento, ipDelCliente, limpiarFallos, minutosBloqueado, registrarFallo } from "@/lib/seguridad-login";
 import type { Rol } from "@/types/database";
 
 export interface EstadoFormulario {
   error?: string;
   exito?: string;
+}
+
+export interface EstadoLogin extends EstadoFormulario {
+  /** Panel al que enviar tras un ingreso correcto (el cliente lo abre tras la animación). */
+  destino?: string;
 }
 
 async function obtenerOrigen() {
@@ -26,98 +33,56 @@ function panelDeInicio(rol: Rol | undefined) {
 }
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const REGEX_USUARIO = /^[a-zA-Z0-9_]{3,30}$/;
 
-export async function registrarUsuario(
-  _prevState: EstadoFormulario,
-  formData: FormData
-): Promise<EstadoFormulario> {
-  const email = String(formData.get("email") ?? "").trim();
-  const nombreUsuario = String(formData.get("nombre_usuario") ?? "").trim();
-  const nombreCompleto = String(formData.get("nombre_completo") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-
-  if (!email || !nombreUsuario || !nombreCompleto || !password) {
-    return { error: "Por favor completa todos los campos." };
-  }
-  if (!REGEX_EMAIL.test(email)) {
-    return { error: "El correo electrónico no es válido." };
-  }
-  if (!REGEX_USUARIO.test(nombreUsuario)) {
-    return {
-      error: "El nombre de usuario debe tener entre 3 y 30 caracteres (letras, números o guion bajo).",
-    };
-  }
-  if (password.length < 8) {
-    return { error: "La contraseña debe tener al menos 8 caracteres." };
-  }
-
-  const supabase = await crearClienteServidor();
-
-  const { data: disponible, error: errorDisponibilidad } = await supabase.rpc(
-    "nombre_usuario_disponible",
-    { nombre: nombreUsuario }
-  );
-  if (errorDisponibilidad) {
-    return { error: "No se pudo verificar el nombre de usuario. Intenta nuevamente." };
-  }
-  if (!disponible) {
-    return { error: "Ese nombre de usuario ya está en uso." };
-  }
-
-  const origen = await obtenerOrigen();
-
-  const { error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { nombre_usuario: nombreUsuario, nombre_completo: nombreCompleto },
-      emailRedirectTo: `${origen}/login`,
-    },
-  });
-
-  if (error) {
-    if (error.message.toLowerCase().includes("already registered")) {
-      return { error: "Ya existe una cuenta registrada con ese correo." };
-    }
-    return { error: "No se pudo completar el registro. Intenta nuevamente." };
-  }
-
-  redirect(`/verificar-correo?email=${encodeURIComponent(email)}`);
-}
+const MENSAJE_CREDENCIALES = "Usuario o contraseña incorrectos.";
 
 export async function iniciarSesion(
-  _prevState: EstadoFormulario,
+  _prevState: EstadoLogin,
   formData: FormData
-): Promise<EstadoFormulario> {
+): Promise<EstadoLogin> {
   const identificador = String(formData.get("identificador") ?? "").trim();
   const password = String(formData.get("password") ?? "");
 
   if (!identificador || !password) {
     return { error: "Ingresa tu usuario o correo y tu contraseña." };
   }
+  // Límites de tamaño: evita cargas enormes y entradas absurdas.
+  if (identificador.length > 254 || password.length > 128) {
+    return { error: MENSAJE_CREDENCIALES };
+  }
 
-  const supabase = await crearClienteServidor();
+  let admin;
+  try {
+    admin = crearClienteAdmin();
+  } catch {
+    return { error: "El sistema no está configurado correctamente. Avisa al administrador." };
+  }
 
+  const ip = await ipDelCliente();
+  const claves = clavesDeIntento(ip, identificador);
+
+  const espera = await minutosBloqueado(admin, [claves.porUsuario, claves.porIp]);
+  if (espera > 0) {
+    return { error: `Demasiados intentos fallidos. Espera ${espera} minuto${espera === 1 ? "" : "s"} e inténtalo de nuevo.` };
+  }
+
+  // Usuario -> correo se resuelve SOLO en el servidor (la función no es pública) y con parámetros.
   let email = identificador;
   if (!REGEX_EMAIL.test(identificador)) {
-    const { data: correoResuelto, error: errorResolucion } = await supabase.rpc(
-      "correo_por_usuario",
-      { p_usuario: identificador }
-    );
-    if (errorResolucion || !correoResuelto) {
-      return { error: "Usuario o contraseña incorrectos." };
+    const { data: correoResuelto } = await admin.rpc("correo_por_usuario", { p_usuario: identificador });
+    if (!correoResuelto) {
+      await registrarFallo(admin, claves);
+      return { error: MENSAJE_CREDENCIALES };
     }
     email = correoResuelto;
   }
 
+  const supabase = await crearClienteServidor();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
-  if (error) {
-    if (error.message.toLowerCase().includes("email not confirmed")) {
-      return { error: "Debes verificar tu correo antes de ingresar. Revisa tu bandeja de entrada." };
-    }
-    return { error: "Usuario o contraseña incorrectos." };
+  if (error || !data.user) {
+    await registrarFallo(admin, claves);
+    return { error: MENSAJE_CREDENCIALES };
   }
 
   const { data: perfil } = await supabase
@@ -126,37 +91,20 @@ export async function iniciarSesion(
     .eq("id", data.user.id)
     .single();
 
-  if (perfil && !perfil.activo) {
+  // Solo el personal entra por aquí: cuentas sin perfil o desactivadas se cierran.
+  if (!perfil || !perfil.activo) {
     await supabase.auth.signOut();
-    return { error: "Tu cuenta ha sido desactivada. Contacta al instituto." };
+    return { error: "Tu cuenta no está activa. Contacta al instituto." };
   }
 
-  redirect(panelDeInicio(perfil?.rol));
+  await limpiarFallos(admin, claves.porUsuario);
+  return { exito: "ok", destino: panelDeInicio(perfil.rol) };
 }
 
 export async function cerrarSesion() {
   const supabase = await crearClienteServidor();
   await supabase.auth.signOut();
-  redirect("/");
-}
-
-export async function reenviarVerificacion(
-  _prevState: EstadoFormulario,
-  formData: FormData
-): Promise<EstadoFormulario> {
-  const email = String(formData.get("email") ?? "").trim();
-  if (!email) {
-    return { error: "Falta el correo electrónico." };
-  }
-
-  const supabase = await crearClienteServidor();
-  const { error } = await supabase.auth.resend({ type: "signup", email });
-
-  if (error) {
-    return { error: "No se pudo reenviar el correo. Intenta nuevamente en unos minutos." };
-  }
-
-  return { exito: "Correo de verificación reenviado. Revisa tu bandeja de entrada." };
+  redirect("/login");
 }
 
 export async function solicitarRecuperacion(

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { TarjetaAutenticacion } from "@/components/auth/TarjetaAutenticacion";
+import { FormularioLogin } from "@/components/auth/FormularioLogin";
 
 export const metadata: Metadata = { title: "Iniciar sesión — Instituto LUCIDEN" };
 
 export default function PaginaLogin() {
-  return <TarjetaAutenticacion modoInicial="login" />;
+  return <FormularioLogin />;
 }

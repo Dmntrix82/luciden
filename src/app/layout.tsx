@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { obtenerMapaContenido, colorDe } from "@/lib/contenido";
@@ -7,6 +7,13 @@ const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
 });
+
+/** El teclado del celular reduce la pantalla en vez de taparla: el login no se corta. */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "resizes-content",
+};
 
 export const metadata: Metadata = {
   title: "Instituto LUCIDEN",
@@ -34,16 +41,23 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang="es"
       className={`${inter.variable} h-full antialiased`}
       style={variablesEstilo}
+      suppressHydrationWarning
     >
-      {fuentePersonalizada && (
-        <head>
+      <head>
+        {/* Evita ver la pantalla de bienvenida de nuevo si ya se mostró en esta sesión */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(sessionStorage.getItem("luciden-intro-visto"))document.documentElement.dataset.intro="visto"}catch(e){}`,
+          }}
+        />
+        {fuentePersonalizada && (
           <style
             dangerouslySetInnerHTML={{
               __html: `@font-face { font-family: 'FuentePersonalizada'; src: url('${fuentePersonalizada}'); font-display: swap; }`,
             }}
           />
-        </head>
-      )}
+        )}
+      </head>
       <body
         className="min-h-full flex flex-col bg-white text-[#171717]"
         style={fuentePersonalizada ? { fontFamily: "'FuentePersonalizada', var(--font-inter), sans-serif" } : undefined}

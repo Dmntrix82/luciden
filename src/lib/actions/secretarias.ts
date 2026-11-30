@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,6 +28,12 @@ export async function crearSecretaria(
   _prevState: EstadoFormulario,
   formData: FormData
 ): Promise<EstadoFormulario> {
+  // Solo administración técnica o dirección pueden crear cuentas de secretaría.
+  const usuario = await obtenerUsuarioActual();
+  if (!usuario?.perfil?.activo || !["admin_db", "admin_contenido"].includes(usuario.perfil.rol)) {
+    return { error: "No tienes permiso para crear cuentas de secretaría." };
+  }
+
   const datos = leerDatosSecretaria(formData);
   const nombreCompleto = String(formData.get("nombre_completo") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
@@ -67,12 +74,12 @@ export async function crearSecretaria(
 
   const perfilId = creado.user.id;
 
-  const { error: errorRol } = await supabase
+  const { error: errorRol } = await admin
     .from("perfiles")
     .update({ rol: "secretaria" })
     .eq("id", perfilId);
 
-  const { error: errorSecretaria } = await supabase
+  const { error: errorSecretaria } = await admin
     .from("secretarias")
     .insert({ id: perfilId, ...datos });
 

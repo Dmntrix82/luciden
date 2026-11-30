@@ -2,12 +2,18 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { refrescarPublico } from "@/lib/refrescar-publico";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 
 const BUCKET = "contenido-publico";
 const TIPOS_IMAGEN_PERMITIDOS = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const TAMANO_MAXIMO_BYTES = 5 * 1024 * 1024;
+
+const DESTINOS_CURSOS: Record<string, string> = {
+  "/secretaria/cursos": "/secretaria/cursos",
+  "/admin-db/cursos": "/admin-db/cursos",
+};
 
 function leerDatosCurso(formData: FormData) {
   return {
@@ -17,7 +23,27 @@ function leerDatosCurso(formData: FormData) {
     fecha_inicio_clases: String(formData.get("fecha_inicio_clases") ?? "") || null,
     fecha_fin_clases: String(formData.get("fecha_fin_clases") ?? "") || null,
     activo: formData.get("activo") === "on",
+    edad_minima: numeroOpcional(formData.get("edad_minima")),
+    edad_maxima: numeroOpcional(formData.get("edad_maxima")),
+    cupo_total: numeroOpcional(formData.get("cupo_total")),
+    precio_mensual: numeroOpcional(formData.get("precio_mensual")),
+    duracion: textoOpcional(formData.get("duracion")),
+    aula: textoOpcional(formData.get("aula")),
+    temario: textoOpcional(formData.get("temario")),
+    requisitos: textoOpcional(formData.get("requisitos")),
+    materiales: textoOpcional(formData.get("materiales")),
   };
+}
+
+function numeroOpcional(valor: FormDataEntryValue | null): number | null {
+  const texto = String(valor ?? "").trim();
+  if (texto === "") return null;
+  const n = Number(texto);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+function textoOpcional(valor: FormDataEntryValue | null): string | null {
+  return String(valor ?? "").trim() || null;
 }
 
 interface FilaHorario {
@@ -88,8 +114,9 @@ export async function crearCurso(
   }
 
   revalidatePath("/admin-db/cursos");
-  revalidatePath("/");
-  redirect("/admin-db/cursos");
+  revalidatePath("/secretaria", "layout");
+  refrescarPublico();
+  redirect(DESTINOS_CURSOS[String(formData.get("volver") ?? "")] ?? "/admin-db/cursos");
 }
 
 export async function actualizarCurso(
@@ -116,7 +143,8 @@ export async function actualizarCurso(
   }
 
   revalidatePath("/admin-db/cursos");
-  revalidatePath("/");
+  revalidatePath("/secretaria", "layout");
+  refrescarPublico();
   return { exito: "Curso actualizado correctamente." };
 }
 
@@ -128,7 +156,7 @@ export async function eliminarCurso(id: string) {
   }
 
   revalidatePath("/admin-db/cursos");
-  revalidatePath("/");
+  refrescarPublico();
   return { exito: "Curso eliminado." };
 }
 
@@ -165,6 +193,6 @@ export async function subirImagenCurso(
 
   revalidatePath("/admin-db/cursos");
   revalidatePath("/admin-contenido/cursos");
-  revalidatePath("/");
+  refrescarPublico();
   return { exito: "Imagen del curso actualizada." };
 }

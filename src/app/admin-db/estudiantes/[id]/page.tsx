@@ -19,7 +19,7 @@ export default async function PaginaEditarEstudiante({
   const [{ data: estudiante }, { data: cursos }, { data: telefonos }, { data: pagos }] = await Promise.all([
     supabase.from("estudiantes").select("*").eq("id", id).single(),
     supabase.from("cursos").select("*").order("nombre"),
-    supabase.from("estudiante_telefonos").select("numero").eq("estudiante_id", id),
+    supabase.from("estudiante_telefonos").select("numero, etiqueta").eq("estudiante_id", id),
     supabase.from("pagos").select("*").eq("estudiante_id", id).order("fecha_pago", { ascending: false }),
   ]);
 
@@ -41,7 +41,7 @@ export default async function PaginaEditarEstudiante({
           accion={actualizarEstudiante.bind(null, id)}
           valoresIniciales={estudiante}
           cursos={cursos ?? []}
-          telefonosIniciales={(telefonos ?? []).map((t) => t.numero)}
+          telefonosIniciales={(telefonos ?? []).map((t) => ({ numero: t.numero, etiqueta: t.etiqueta ?? "Otro" }))}
           textoBoton="Guardar cambios"
         />
       </div>

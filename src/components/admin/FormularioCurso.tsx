@@ -31,12 +31,15 @@ export function FormularioCurso({
   horariosIniciales = [],
   docentes,
   textoBoton,
+  volver,
 }: {
   accion: AccionFormulario;
   valoresIniciales?: Curso;
   horariosIniciales?: CursoHorario[];
   docentes: Docente[];
   textoBoton: string;
+  /** Ruta a la que regresar tras crear (el servidor valida que sea permitida). */
+  volver?: string;
 }) {
   const [estado, accionFormulario, enProgreso] = useActionState(accion, estadoInicial);
   const [filas, setFilas] = useState<FilaHorario[]>(
@@ -55,6 +58,7 @@ export function FormularioCurso({
 
   return (
     <form action={accionFormulario} className="flex flex-col gap-6">
+      {volver && <input type="hidden" name="volver" value={volver} />}
       {estado.error && <Mensaje tipo="error" texto={estado.error} />}
       {estado.exito && <Mensaje tipo="exito" texto={estado.exito} />}
 
@@ -138,10 +142,34 @@ export function FormularioCurso({
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Campo etiqueta="Edad mínima" nombre="edad_minima" type="number" min="0" max="99" defaultValue={valoresIniciales?.edad_minima ?? undefined} />
+        <Campo etiqueta="Edad máxima" nombre="edad_maxima" type="number" min="0" max="99" defaultValue={valoresIniciales?.edad_maxima ?? undefined} />
+        <Campo etiqueta="Cupos totales" nombre="cupo_total" type="number" min="0" defaultValue={valoresIniciales?.cupo_total ?? undefined} />
+        <Campo etiqueta="Precio mensual (Bs.)" nombre="precio_mensual" type="number" min="0" step="0.01" defaultValue={valoresIniciales?.precio_mensual ?? undefined} />
+        <Campo etiqueta="Aula" nombre="aula" placeholder="Ej. Aula 2" defaultValue={valoresIniciales?.aula ?? undefined} />
+        <Campo etiqueta="Duración" nombre="duracion" placeholder="Ej. 6 meses" defaultValue={valoresIniciales?.duracion ?? undefined} />
+      </div>
+
       <CampoTextarea
         etiqueta="Información del curso"
         nombre="informacion"
         defaultValue={valoresIniciales?.informacion ?? undefined}
+      />
+      <CampoTextarea
+        etiqueta="Temario (un tema por línea)"
+        nombre="temario"
+        defaultValue={valoresIniciales?.temario ?? undefined}
+      />
+      <CampoTextarea
+        etiqueta="Requisitos (uno por línea)"
+        nombre="requisitos"
+        defaultValue={valoresIniciales?.requisitos ?? undefined}
+      />
+      <CampoTextarea
+        etiqueta="Materiales que debe llevar (uno por línea)"
+        nombre="materiales"
+        defaultValue={valoresIniciales?.materiales ?? undefined}
       />
 
       <label className="flex items-center gap-2 text-sm text-gray-700">

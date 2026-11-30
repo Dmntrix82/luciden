@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refrescarPublico } from "@/lib/refrescar-publico";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import {
   CAMPOS_COLOR,
@@ -50,7 +51,7 @@ export async function guardarTextos(
 
   if (error) return { error: "No se pudieron guardar los textos. Intenta nuevamente." };
 
-  revalidatePath("/");
+  refrescarPublico();
   revalidatePath("/admin-contenido/textos");
   return { exito: "Textos actualizados correctamente." };
 }
@@ -75,7 +76,7 @@ export async function guardarColores(
 
   if (error) return { error: "No se pudo guardar la paleta de colores." };
 
-  revalidatePath("/");
+  refrescarPublico();
   revalidatePath("/admin-contenido/tipografia");
   return { exito: "Paleta de colores actualizada." };
 }
@@ -102,7 +103,7 @@ export async function guardarTamanoBase(
 
   if (error) return { error: "No se pudo guardar el tamaño de fuente." };
 
-  revalidatePath("/");
+  refrescarPublico();
   return { exito: "Tamaño de fuente actualizado." };
 }
 
@@ -151,7 +152,7 @@ export async function subirImagen(
 
   if (error) return { error: "La imagen se subió pero no se pudo guardar la referencia." };
 
-  revalidatePath("/");
+  refrescarPublico();
   revalidatePath("/admin-contenido/imagenes");
   return { exito: "Imagen actualizada correctamente." };
 }
@@ -194,6 +195,6 @@ export async function subirFuentePersonalizada(
 
   if (error) return { error: "La fuente se subió pero no se pudo guardar la referencia." };
 
-  revalidatePath("/");
+  refrescarPublico();
   return { exito: "Fuente personalizada actualizada." };
 }

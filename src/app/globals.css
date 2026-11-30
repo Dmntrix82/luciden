@@ -27,6 +27,386 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+/* ============ Pantalla de bienvenida ============ */
+
+html[data-intro="visto"] .intro {
+  display: none;
+}
+
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #0250ce 0%, #0236a2 45%, #041b73 100%);
+  color: #fff;
+  animation: intro-salida 0.7s ease-in 2.2s forwards;
+}
+
+.intro-contenido {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.intro-logo-caja {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+}
+
+.intro-logo {
+  border-radius: 9999px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  animation: intro-logo 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both;
+}
+
+.intro-resplandor {
+  position: absolute;
+  inset: 8px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.35);
+  animation: intro-pulso 1.6s ease-out 0.6s 1 both;
+}
+
+.intro-anillo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.intro-anillo circle {
+  fill: none;
+  stroke: #fbbf24;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 295;
+  stroke-dashoffset: 295;
+  animation: intro-trazo 1.3s ease-in-out 0.5s forwards;
+}
+
+.intro-nombre {
+  margin-top: 28px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  animation: intro-texto 0.7s ease-out 1s both;
+}
+.intro-slogan {
+  margin-top: 4px;
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.8);
+  animation: intro-texto 0.7s ease-out 1.25s both;
+}
+
+.intro-barra {
+  margin-top: 28px;
+  width: 140px;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  position: relative;
+  animation: intro-texto 0.5s ease-out 1s both;
+}
+.intro-barra::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fbbf24;
+  transform-origin: left;
+  animation: intro-carga 1.2s ease-in-out 1s both;
+}
+
+@keyframes intro-logo {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(-12deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+@keyframes intro-pulso {
+  0% {
+    opacity: 0.6;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@keyframes intro-trazo {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes intro-texto {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes intro-carga {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes intro-salida {
+  to {
+    opacity: 0;
+    transform: scale(1.08);
+    visibility: hidden;
+  }
+}
+
+/* ============ Hero y fondos animados ============ */
+
+.hero-fondo {
+  background: linear-gradient(135deg, #041b73 0%, #0236a2 55%, #0250ce 100%);
+}
+
+.hero-puntos {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+
+.mancha {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.55;
+  will-change: transform;
+  animation: flotar-lento 14s ease-in-out infinite;
+}
+
+.flotante {
+  animation: flotar 6s ease-in-out infinite;
+}
+
+@keyframes flotar {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--rot, 0deg));
+  }
+  50% {
+    transform: translateY(-16px) rotate(calc(var(--rot, 0deg) + 6deg));
+  }
+}
+@keyframes flotar-lento {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(40px, -30px, 0) scale(1.15);
+  }
+}
+
+.entrada {
+  animation: entrada 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes entrada {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.texto-brillo {
+  background: linear-gradient(90deg, #fff, #fde68a, #fff);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: brillo 6s linear infinite;
+}
+@keyframes brillo {
+  to {
+    background-position: 200% center;
+  }
+}
+
+/* ============ Revelar al hacer scroll ============ */
+
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal.visto {
+  opacity: 1;
+  transform: none;
+}
+
+/* ============ Tarjetas ============ */
+
+.tarjeta-elevada {
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease;
+}
+@media (hover: hover) {
+  .tarjeta-elevada:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 22px 40px -14px rgba(2, 54, 162, 0.35);
+  }
+}
+
+.imagen-zoom img {
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  .tarjeta-elevada:hover .imagen-zoom img {
+    transform: scale(1.07);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .intro {
+    display: none;
+  }
+  .mancha,
+  .flotante,
+  .texto-brillo,
+  .entrada {
+    animation: none;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ============ Carrusel del equipo y ventanas emergentes ============ */
+
+.marquee {
+  overflow-x: clip;
+  padding: 2.5rem 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.marquee-pista {
+  display: flex;
+  width: max-content;
+  animation: marquee 60s linear infinite;
+  will-change: transform;
+}
+.marquee:hover .marquee-pista,
+.marquee:focus-within .marquee-pista {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.carta-docente {
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease;
+}
+@media (hover: hover) {
+  .carta-docente:hover {
+    transform: scale(1.12);
+    position: relative;
+    z-index: 5;
+    box-shadow: 0 26px 50px -12px rgba(2, 54, 162, 0.45);
+  }
+}
+.carta-docente:focus-visible {
+  outline: 3px solid #0250ce;
+  outline-offset: 3px;
+}
+
+dialog.modal[open] {
+  animation: modal-entrar 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+dialog.modal[open]::backdrop {
+  animation: modal-fondo 0.35s ease;
+}
+@keyframes modal-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+}
+@keyframes modal-fondo {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    overflow-x: auto;
+  }
+  .marquee-pista {
+    animation: none;
+  }
+  dialog.modal[open],
+  dialog.modal[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* ============ Paneles internos ============ */
+
+.barra {
+  transform-origin: left;
+  animation: crecer-x 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.barra-v {
+  transform-origin: bottom;
+  animation: crecer-y 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes crecer-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes crecer-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra,
+  .barra-v {
+    animation: none;
+  }
+}
+
 /* Tarjeta de autenticación (login / registro) con panel deslizante */
 
 .auth-container {
@@ -180,5 +560,204 @@ body {
   }
   .auth-container.activo .auth-toggle-panel.derecha {
     display: flex;
+  }
+}
+
+/* ============ Oso polar del login (solo SVG + CSS, sin archivos extra) ============ */
+
+.oso {
+  overflow: visible;
+}
+.oso * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.oso .oso-cuerpo {
+  transform-origin: 50% 100%;
+  animation: oso-respirar 4s ease-in-out infinite;
+}
+.oso .oso-cabeza {
+  transform-box: view-box;
+  transform-origin: 100px 125px;
+  transform: rotate(var(--inclina, 0deg)) translateY(var(--sube, 0px));
+  transition: transform 0.45s cubic-bezier(0.34, 1.3, 0.5, 1);
+}
+.oso .oso-ojos {
+  transform: translate(var(--mx, 0px), var(--my, 0px));
+  transition: transform 0.3s ease-out;
+}
+.oso .oso-ojo {
+  animation: oso-parpadeo 4.6s infinite;
+}
+.oso .oso-ojo.der {
+  animation-delay: 0.04s;
+}
+.oso .oso-pata {
+  transition: transform 0.5s cubic-bezier(0.34, 1.35, 0.5, 1);
+}
+.oso .oso-ceja {
+  transition: transform 0.35s ease;
+}
+.oso .oso-boca > * {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.oso .oso-felices,
+.oso .oso-mejillas {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+/* Reposo / escribiendo el correo */
+.oso[data-estado="idle"] .boca-normal,
+.oso[data-estado="email"] .boca-normal,
+.oso[data-estado="password"] .boca-normal,
+.oso[data-estado="peek"] .boca-normal,
+.oso[data-estado="loading"] .boca-normal {
+  opacity: 1;
+}
+
+/* Contraseña oculta: ambas patas tapan los ojos */
+.oso[data-estado="password"] .oso-pata.izq {
+  transform: translate(3px, -88px) rotate(8deg);
+}
+.oso[data-estado="password"] .oso-pata.der {
+  transform: translate(-3px, -88px) rotate(-8deg);
+}
+.oso[data-estado="password"] {
+  --sube: -2px;
+}
+
+/* Contraseña visible: una pata baja y asoma un ojo */
+.oso[data-estado="peek"] .oso-pata.izq {
+  transform: translate(-6px, -30px) rotate(-14deg);
+}
+.oso[data-estado="peek"] .oso-pata.der {
+  transform: translate(-3px, -88px) rotate(-8deg);
+}
+.oso[data-estado="peek"] .oso-ojos {
+  transform: translate(-3px, 2px);
+}
+
+/* Cargando */
+.oso[data-estado="loading"] .oso-ojos {
+  transform: translate(0, 5px);
+}
+.oso[data-estado="loading"] .oso-cabeza {
+  animation: oso-cabeceo 0.9s ease-in-out infinite;
+}
+
+/* Error: triste */
+.oso[data-estado="error"] .boca-triste {
+  opacity: 1;
+}
+.oso[data-estado="error"] .oso-ceja.izq {
+  transform: rotate(-20deg) translateY(-1px);
+}
+.oso[data-estado="error"] .oso-ceja.der {
+  transform: rotate(20deg) translateY(-1px);
+}
+.oso[data-estado="error"] .oso-ojos {
+  transform: translate(0, 4px);
+}
+.oso[data-estado="error"] .oso-cabeza {
+  --sube: 3px;
+  animation: oso-sacudir 0.55s ease-in-out;
+}
+
+/* Éxito: feliz */
+.oso[data-estado="success"] .boca-feliz {
+  opacity: 1;
+}
+.oso[data-estado="success"] .oso-felices,
+.oso[data-estado="success"] .oso-mejillas {
+  opacity: 1;
+}
+.oso[data-estado="success"] .oso-ojos {
+  opacity: 0;
+}
+.oso[data-estado="success"] .oso-ceja {
+  transform: translateY(-4px);
+}
+.oso[data-estado="success"] .oso-cuerpo {
+  animation: oso-rebote 0.6s ease-in-out infinite;
+}
+
+@keyframes oso-respirar {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.018);
+  }
+}
+@keyframes oso-parpadeo {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes oso-cabeceo {
+  0%,
+  100% {
+    transform: rotate(var(--inclina, 0deg)) translateY(0);
+  }
+  50% {
+    transform: rotate(var(--inclina, 0deg)) translateY(3px);
+  }
+}
+@keyframes oso-sacudir {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(3px);
+  }
+  20% {
+    transform: rotate(-7deg) translateY(3px);
+  }
+  45% {
+    transform: rotate(6deg) translateY(3px);
+  }
+  70% {
+    transform: rotate(-4deg) translateY(3px);
+  }
+}
+@keyframes oso-rebote {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.login-boton-brillo {
+  background-size: 200% 100%;
+  animation: login-brillo 3.5s linear infinite;
+}
+@keyframes login-brillo {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oso .oso-cuerpo,
+  .oso .oso-ojo,
+  .oso .oso-cabeza,
+  .login-boton-brillo {
+    animation: none !important;
+  }
+  .oso .oso-pata,
+  .oso .oso-cabeza {
+    transition-duration: 0.01ms;
   }
 }

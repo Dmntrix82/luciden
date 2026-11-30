@@ -1,0 +1,118 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { crearClienteServidor } from "@/lib/supabase/server";
+import { hoyBolivia } from "@/lib/bolivia";
+import { Seccion, TituloPagina } from "@/components/panel/Piezas";
+import { EditorCodigo } from "@/components/panel/EditoresDocente";
+import { BotonAsistenciaDocente } from "@/components/admin/BotonAsistenciaDocente";
+import { IconoTeclado } from "@/components/ui/IconosEducativos";
+import { gradienteDe } from "@/lib/publico-util";
+import { iniciales } from "@/lib/equipo-publico";
+
+export const metadata: Metadata = { title: "Docentes — Secretaría" };
+
+export default async function PaginaDocentesSecretaria({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q = "" } = await searchParams;
+  const supabase = await crearClienteServidor();
+  const hoy = hoyBolivia();
+
+  const [{ data: docentes }, { data: marcas }, { data: cursos }] = await Promise.all([
+    supabase.from("docentes").select("id, nombres, celular, codigo_asistencia, fecha_final").order("nombres"),
+    supabase.from("asistencia_docentes").select("docente_id, hora_llegada, hora_salida").eq("fecha", hoy),
+    supabase.from("cursos").select("nombre, docente_id"),
+  ]);
+
+  const marcaPor = new Map((marcas ?? []).map((m) => [m.docente_id, m]));
+  const cursosPor = new Map<string, string[]>();
+  for (const c of cursos ?? []) {
+    if (!c.docente_id) continue;
+    cursosPor.set(c.docente_id, [...(cursosPor.get(c.docente_id) ?? []), c.nombre]);
+  }
+
+  const buscar = q.trim().toLowerCase();
+  const visibles = (docentes ?? []).filter((d) => !buscar || `${d.nombres} ${d.celular ?? ""}`.toLowerCase().includes(buscar));
+
+  return (
+    <div className="flex flex-col gap-6">
+      <TituloPagina
+        titulo="Docentes"
+        descripcion="Registra docentes, cambia su código de 4 dígitos y marca su asistencia si olvidaron hacerlo."
+        acciones={
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/asistencia"
+              target="_blank"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-400 px-4 py-3 text-sm font-extrabold text-azul-oscuro shadow-lg shadow-amber-400/30 transition-all hover:-translate-y-0.5 active:scale-95"
+            >
+              <IconoTeclado className="h-5 w-5" /> Pantalla de asistencia
+            </Link>
+            <Link
+              href="/secretaria/docentes/nuevo"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-azul-brillante to-azul-medio px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-azul-brillante/30 transition-all hover:-translate-y-0.5 active:scale-95"
+            >
+              ＋ Registrar docente
+            </Link>
+          </div>
+        }
+      />
+
+      <form action="/secretaria/docentes">
+        <input
+          name="q"
+          defaultValue={q}
+          placeholder="🔎 Buscar docente por nombre o celular…"
+          className="w-full max-w-md rounded-full border border-gray-200 bg-white px-5 py-3 text-sm shadow-sm focus:border-azul-brillante focus:outline-none focus:ring-2 focus:ring-azul-brillante/30"
+        />
+      </form>
+
+      <Seccion titulo={`${visibles.length} docente(s)`} descripcion="El código es único por docente y no se puede repetir.">
+        <ul className="flex flex-col divide-y divide-gray-100">
+          {visibles.map((d) => {
+            const m = marcaPor.get(d.id);
+            const suyos = cursosPor.get(d.id) ?? [];
+            return (
+              <li key={d.id} className="grid grid-cols-1 items-center gap-4 py-4 lg:grid-cols-[1.5fr_1.3fr_1fr_auto]">
+                <div className="flex items-center gap-3">
+                  <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br text-sm font-extrabold text-white shadow ${gradienteDe(d.nombres)}`}>
+                    {iniciales(d.nombres)}
+                  </span>
+                  <div className="min-w-0">
+                    <Link href={`/secretaria/docentes/${d.id}`} className="font-bold text-azul-oscuro hover:text-azul-brillante hover:underline">
+                      {d.nombres}
+                    </Link>
+                    <p className="text-xs text-gray-500">{d.celular ?? "Sin celular"}</p>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {suyos.length === 0 && <span className="text-xs text-gray-400">Sin cursos asignados</span>}
+                      {suyos.map((c) => (
+                        <span key={c} className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">
+                          {c}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <p className="mb-1 text-xs font-bold uppercase text-gray-400">Código de asistencia</p>
+                  <EditorCodigo docenteId={d.id} codigo={d.codigo_asistencia} />
+                </div>
+                <div>
+                  <p className="mb-1 text-xs font-bold uppercase text-gray-400">Hoy</p>
+                  <p className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${m ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
+                    {m ? `Entrada ${m.hora_llegada.slice(0, 5)}${m.hora_salida ? ` · Salida ${m.hora_salida.slice(0, 5)}` : ""}` : "Aún no marcó"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <BotonAsistenciaDocente docenteId={d.id} yaMarcado={!!m} />
+                  <Link href={`/secretaria/docentes/${d.id}`} className="rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-bold text-azul-brillante hover:bg-sky-100">
+                    Editar
+                  </Link>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {visibles.length === 0 && <p className="py-6 text-center text-gray-500">No hay docentes con ese filtro.</p>}
+      </Seccion>
+    </div>
+  );
+}

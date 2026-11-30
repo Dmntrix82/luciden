@@ -54,6 +54,10 @@ export const CAMPOS_TEXTO: CampoTexto[] = [
   },
   { seccion: "contacto", clave: "direccion", etiqueta: "Dirección", porDefecto: "" },
   { seccion: "contacto", clave: "telefono", etiqueta: "Teléfono", porDefecto: "" },
+  { seccion: "contacto", clave: "whatsapp", etiqueta: "WhatsApp (solo números, ej. 70000000)", porDefecto: "" },
+  { seccion: "contacto", clave: "facebook", etiqueta: "Facebook (enlace)", porDefecto: "" },
+  { seccion: "contacto", clave: "instagram", etiqueta: "Instagram (enlace)", porDefecto: "" },
+  { seccion: "contacto", clave: "tiktok", etiqueta: "TikTok (enlace)", porDefecto: "" },
   { seccion: "contacto", clave: "email", etiqueta: "Correo de contacto", porDefecto: "" },
   { seccion: "contacto", clave: "horario", etiqueta: "Horario de atención", porDefecto: "" },
 ];

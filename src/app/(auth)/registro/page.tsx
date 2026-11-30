@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { TarjetaAutenticacion } from "@/components/auth/TarjetaAutenticacion";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Crear cuenta — Instituto LUCIDEN" };
-
+/** Ya no hay registro público: las cuentas las crean la secretaría o la dirección. */
 export default function PaginaRegistro() {
-  return <TarjetaAutenticacion modoInicial="registro" />;
+  redirect("/login");
 }

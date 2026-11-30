@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -24,6 +25,15 @@ function leerDatosDocente(formData: FormData) {
   };
 }
 
+const DESTINOS_DOCENTES: Record<string, string> = {
+  "/secretaria/docentes": "/secretaria/docentes",
+  "/admin-db/docentes": "/admin-db/docentes",
+};
+
+function destinoDocentes(formData: FormData) {
+  return DESTINOS_DOCENTES[String(formData.get("volver") ?? "")] ?? "/admin-db/docentes";
+}
+
 export async function crearDocente(
   _prevState: EstadoFormulario,
   formData: FormData
@@ -39,6 +49,12 @@ export async function crearDocente(
     return { error: "El nombre de usuario debe tener entre 3 y 30 caracteres (letras, números o guion bajo)." };
   }
   if (password.length < 8) return { error: "La contraseña debe tener al menos 8 caracteres." };
+
+  // Solo admin_db y secretaria dan de alta docentes.
+  const usuario = await obtenerUsuarioActual();
+  if (!usuario?.perfil?.activo || !["admin_db", "admin_contenido", "secretaria"].includes(usuario.perfil.rol)) {
+    return { error: "No tienes permiso para registrar docentes." };
+  }
 
   const supabase = await crearClienteServidor();
   const { data: disponible } = await supabase.rpc("nombre_usuario_disponible", { nombre: nombreUsuario });
@@ -67,12 +83,12 @@ export async function crearDocente(
 
   const perfilId = creado.user.id;
 
-  const { error: errorRol } = await supabase
+  const { error: errorRol } = await admin
     .from("perfiles")
     .update({ rol: "docente" })
     .eq("id", perfilId);
 
-  const { error: errorDocente } = await supabase
+  const { error: errorDocente } = await admin
     .from("docentes")
     .insert({ ...datos, perfil_id: perfilId });
 
@@ -83,7 +99,9 @@ export async function crearDocente(
 
   revalidatePath("/admin-db/docentes");
   revalidatePath("/admin-db/usuarios");
-  redirect("/admin-db/docentes");
+  revalidatePath("/secretaria", "layout");
+  revalidatePath("/admin-contenido", "layout");
+  redirect(destinoDocentes(formData));
 }
 
 export async function actualizarDocente(
@@ -99,6 +117,7 @@ export async function actualizarDocente(
   if (error) return { error: "No se pudo actualizar el docente." };
 
   revalidatePath("/admin-db/docentes");
+  revalidatePath("/secretaria", "layout");
   return { exito: "Docente actualizado correctamente." };
 }
 

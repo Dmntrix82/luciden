@@ -1,0 +1,185 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { crearClienteServidor } from "@/lib/supabase/server";
+import { fechaCorta, hoyBolivia } from "@/lib/bolivia";
+import { calcularCobro } from "@/lib/mora";
+import { apellidosNombres } from "@/lib/panel-datos";
+import { actualizarEstudianteSecretaria } from "@/lib/actions/secretaria";
+import { FormularioInscripcion } from "@/components/panel/FormularioInscripcion";
+import { RegistrarPago } from "@/components/panel/RegistrarPago";
+import { BotonesWhatsApp, InsigniaCobro, Seccion } from "@/components/panel/Piezas";
+import { enlaceWhatsApp } from "@/lib/whatsapp";
+import { IconoWhatsApp } from "@/components/ui/IconosEducativos";
+
+export const metadata: Metadata = { title: "Ficha del estudiante — Secretaría" };
+
+export default async function PaginaFichaEstudiante({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ nuevo?: string }>;
+}) {
+  const { id } = await params;
+  const { nuevo } = await searchParams;
+  const supabase = await crearClienteServidor();
+  const hoy = hoyBolivia();
+
+  const { data: estudiante } = await supabase.from("estudiantes").select("*").eq("id", id).single();
+  if (!estudiante) notFound();
+
+  const [{ data: cursos }, { data: extras }, { data: telefonos }, { data: autorizados }, { data: pagos }] =
+    await Promise.all([
+      supabase.from("cursos").select("id, nombre, precio_mensual").order("nombre"),
+      supabase.from("estudiante_cursos").select("curso_id").eq("estudiante_id", id),
+      supabase.from("estudiante_telefonos").select("*").eq("estudiante_id", id),
+      supabase.from("estudiante_autorizados").select("*").eq("estudiante_id", id),
+      supabase.from("pagos").select("*").eq("estudiante_id", id).order("fecha_pago", { ascending: false }),
+    ]);
+
+  const totalPagado = (pagos ?? []).reduce((s, p) => s + Number(p.monto), 0);
+  const cobro = calcularCobro(estudiante, totalPagado, hoy);
+  const idsExtra = (extras ?? []).map((x) => x.curso_id);
+  const nombresCursos = [estudiante.curso_id, ...idsExtra]
+    .map((cid) => (cursos ?? []).find((c) => c.id === cid)?.nombre)
+    .filter(Boolean) as string[];
+  const principal = (cursos ?? []).find((c) => c.id === estudiante.curso_id)?.nombre ?? null;
+  const mensualidad = Number(estudiante.mensualidad);
+  const contactos = (telefonos ?? []).map((t) => ({ numero: t.numero, etiqueta: t.etiqueta }));
+  const sugerido = cobro.montoAdeudado > 0 ? cobro.montoAdeudado : mensualidad;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Link href="/secretaria/estudiantes" className="text-sm font-bold text-azul-brillante hover:underline">
+        ← Volver a estudiantes
+      </Link>
+
+      {nuevo && (
+        <div className="entrada rounded-2xl bg-emerald-50 p-4 text-emerald-800 ring-1 ring-emerald-200">
+          <b>¡Estudiante inscrito!</b> Ahora puedes registrar su primer pago más abajo, o volver a la lista.
+        </div>
+      )}
+
+      {/* Cabecera */}
+      <div className="hero-fondo relative overflow-hidden rounded-3xl p-6 text-white shadow-xl shadow-azul-oscuro/20 sm:p-8">
+        <div className="hero-puntos pointer-events-none absolute inset-0 opacity-60" />
+        <div className="relative flex flex-wrap items-start justify-between gap-5">
+          <div>
+            <p className="text-sm font-semibold text-white/70">
+              {estudiante.codigo_estudiante} · CI {estudiante.cedula_identidad ?? "sin registrar"}
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">{apellidosNombres(estudiante)}</h1>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {nombresCursos.length === 0 && <span className="text-white/70">Sin curso</span>}
+              {nombresCursos.map((c) => (
+                <span key={c} className="rounded-full bg-white/15 px-3 py-1 text-sm font-bold ring-1 ring-white/30">
+                  {c}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-white p-4 text-azul-oscuro shadow-lg">
+            <InsigniaCobro estado={cobro.estado} dias={cobro.diasParaVencer} />
+            <p className="mt-2 text-sm text-gray-500">
+              Mensualidad: <b className="text-azul-oscuro">Bs. {mensualidad.toFixed(2)}</b>
+            </p>
+            {cobro.vencimiento && (
+              <p className="text-sm text-gray-500">
+                Próximo vencimiento: <b className="text-azul-oscuro">{fechaCorta(cobro.vencimiento)}</b>
+              </p>
+            )}
+            {cobro.montoAdeudado > 0 && (
+              <p className="text-sm font-bold text-red-600">Debe: Bs. {cobro.montoAdeudado.toFixed(2)}</p>
+            )}
+          </div>
+        </div>
+        {cobro.accesoBloqueado && (
+          <p className="relative mt-4 rounded-xl bg-red-500/90 px-4 py-2 text-sm font-bold">
+            🚫 Sin acceso: no debe ingresar a clase hasta pagar su mensualidad.
+          </p>
+        )}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Seccion titulo="Contactos" descripcion="Toca un botón verde para abrir WhatsApp con ese contacto.">
+          {["vencido", "vence_hoy", "por_vencer"].includes(cobro.estado) ? (
+            <BotonesWhatsApp contactos={contactos} estudiante={estudiante.nombres} curso={principal} mensualidad={mensualidad} cobro={cobro} grande />
+          ) : contactos.length === 0 ? (
+            <p className="text-sm text-gray-500">Sin números registrados.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {contactos.map((c, i) => {
+                const wa = enlaceWhatsApp(c.numero, `Hola, le escribimos del Instituto LUCIDEN sobre ${estudiante.nombres}.`);
+                return wa ? (
+                  <a key={i} href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-2 text-sm font-semibold text-white shadow-md transition-all hover:-translate-y-0.5 active:scale-95">
+                    <IconoWhatsApp className="h-5 w-5" /> {c.etiqueta ?? "Contacto"} · {c.numero}
+                  </a>
+                ) : (
+                  <span key={i} className="rounded-full bg-gray-100 px-3 py-1.5 text-sm text-gray-500">
+                    {c.etiqueta} · {c.numero}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          {(autorizados ?? []).length > 0 && (
+            <div className="mt-5 border-t border-gray-100 pt-4">
+              <p className="mb-2 text-xs font-bold uppercase text-gray-400">Autorizados a recoger</p>
+              <ul className="flex flex-col gap-1 text-sm text-gray-700">
+                {(autorizados ?? []).map((a) => (
+                  <li key={a.id}>
+                    <b>{a.nombre}</b>
+                    {a.parentesco ? ` (${a.parentesco})` : ""}
+                    {a.cedula_identidad ? ` · CI ${a.cedula_identidad}` : ""}
+                    {a.telefono ? ` · ${a.telefono}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Seccion>
+
+        <div id="pago">
+          <Seccion titulo="Cobrar mensualidad" descripcion="Registra lo que paga ahora: el acceso se actualiza al instante.">
+            <RegistrarPago estudianteId={id} mensualidad={mensualidad} sugerido={sugerido} hoy={hoy} />
+          </Seccion>
+        </div>
+      </div>
+
+      <Seccion titulo={`Historial de pagos (${(pagos ?? []).length})`} descripcion={`Total pagado: Bs. ${totalPagado.toFixed(2)}`}>
+        {(pagos ?? []).length === 0 ? (
+          <p className="text-sm text-gray-500">Todavía no hay pagos registrados.</p>
+        ) : (
+          <ul className="divide-y divide-gray-100 text-sm">
+            {(pagos ?? []).map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className="text-gray-600">
+                  {fechaCorta(p.fecha_pago)}
+                  {p.mes_correspondiente ? ` · ${p.mes_correspondiente}` : ""}
+                  {p.observaciones ? ` · ${p.observaciones}` : ""}
+                </span>
+                <span className="font-extrabold text-emerald-600">Bs. {Number(p.monto).toFixed(2)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Seccion>
+
+      <div>
+        <h2 className="mb-3 text-xl font-extrabold text-azul-oscuro">✏️ Editar datos del estudiante</h2>
+        <FormularioInscripcion
+          esEdicion
+          accion={actualizarEstudianteSecretaria.bind(null, id)}
+          cursos={cursos ?? []}
+          hoy={hoy}
+          valores={estudiante}
+          contactosIniciales={(telefonos ?? []).map((t) => ({ numero: t.numero, etiqueta: t.etiqueta ?? "Otro" }))}
+          autorizadosIniciales={autorizados ?? []}
+          cursosExtraIniciales={idsExtra}
+          textoBoton="💾 Guardar cambios"
+        />
+      </div>
+    </div>
+  );
+}
