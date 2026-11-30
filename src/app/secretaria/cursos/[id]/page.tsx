@@ -46,7 +46,7 @@ export default async function PaginaCursoSecretaria({ params }: { params: Promis
         <p className="text-sm text-gray-500">Lista de asistencia · {datos.estudiantes.length} estudiantes</p>
       </div>
 
-      <ListaAsistencia cursoId={id} datos={datos} hoy={hoyBolivia()} puedeEditar={puedeEditar} />
+      <ListaAsistencia cursoId={id} datos={datos} hoy={hoyBolivia()} puedeEditar={puedeEditar} rutaCobro="/secretaria/estudiantes" />
       <TablaNotas cursoId={id} filasIniciales={notas} puedeEditar={false} />
     </div>
   );

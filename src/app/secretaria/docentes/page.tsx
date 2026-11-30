@@ -4,6 +4,7 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import { horaMarca, hoyBolivia, minutosAhoraBolivia } from "@/lib/bolivia";
 import { Seccion, TituloPagina } from "@/components/panel/Piezas";
 import { EditorCodigo } from "@/components/panel/EditoresDocente";
+import { Ayuda } from "@/components/ui/Ayuda";
 import { BotonAsistenciaManual } from "@/components/panel/BotonAsistenciaManual";
 import { IconoTeclado } from "@/components/ui/IconosEducativos";
 import { gradienteDe } from "@/lib/publico-util";
@@ -41,8 +42,7 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
         acciones={
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/asistencia"
-              target="_blank"
+              href="/asistencia?volver=secretaria"
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-400 px-4 py-3 text-sm font-extrabold text-azul-oscuro shadow-lg shadow-amber-400/30 transition-all hover:-translate-y-0.5 active:scale-95"
             >
               <IconoTeclado className="h-5 w-5" /> Pantalla de asistencia
@@ -93,11 +93,11 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
                   </div>
                 </div>
                 <div>
-                  <p className="mb-1 text-xs font-bold uppercase text-gray-400">Código de asistencia</p>
+                  <Ayuda className="mb-1" titulo="Código de asistencia" texto="Número de 4 dígitos que el docente teclea en la tablet para marcar su entrada y su salida. Es único: no se puede repetir entre docentes. «Azar» crea uno al azar."><p className="text-xs font-bold uppercase text-gray-400">Código de asistencia</p></Ayuda>
                   <EditorCodigo docenteId={d.id} codigo={d.codigo_asistencia} />
                 </div>
                 <div>
-                  <p className="mb-1 text-xs font-bold uppercase text-gray-400">Hoy</p>
+                  <Ayuda className="mb-1" titulo="Hoy" texto="La hora a la que marcó hoy. Con segundos si marcó con su código en la tablet; sin segundos y con «cuaderno» si la secretaria la anotó a mano."><p className="text-xs font-bold uppercase text-gray-400">Hoy</p></Ayuda>
                   <p className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${m ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
                     {m ? `Entrada ${horaMarca(m.hora_llegada, m.origen)}${m.hora_salida ? ` · Salida ${horaMarca(m.hora_salida, m.origen)}` : ""}${m.origen === "manual" ? " · cuaderno" : ""}` : "Aún no marcó"}
                   </p>

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { hoyBolivia } from "@/lib/bolivia";
+import { estudiantesBloqueados } from "@/lib/bloqueo-pago";
 
 export type EstadoMarca = "presente" | "permiso" | "falta";
 type Cliente = Awaited<ReturnType<typeof crearClienteServidor>>;
@@ -95,7 +96,7 @@ export interface CambioMarca {
  * Es idempotente: reenviar el mismo lote deja el mismo resultado, así que reintentar es seguro.
  * Las casillas de estudiantes que no pertenecen al curso se ignoran.
  */
-export async function guardarMarcas(cursoId: string, cambios: CambioMarca[]): Promise<{ error?: string; ignorados?: number }> {
+export async function guardarMarcas(cursoId: string, cambios: CambioMarca[]): Promise<{ error?: string; ignorados?: number; bloqueados?: number }> {
   if (!Array.isArray(cambios) || cambios.length === 0) return {};
   if (cambios.length > 1000) return { error: "Demasiados cambios a la vez." };
 
@@ -110,8 +111,13 @@ export async function guardarMarcas(cursoId: string, cambios: CambioMarca[]): Pr
 
   const supabase = await crearClienteServidor();
   const inscritos = new Set(await idsInscritos(supabase, cursoId));
-  const validos = cambios.filter((c) => inscritos.has(c.estudianteId));
-  const ignorados = cambios.length - validos.length;
+  const delCurso = cambios.filter((c) => inscritos.has(c.estudianteId));
+  const ignorados = cambios.length - delCurso.length;
+
+  // Quien debe pagar no puede pasar clases: aunque alguien intente saltarse la pantalla, aquí se rechaza.
+  const bloqueos = await estudiantesBloqueados(Array.from(new Set(delCurso.map((c) => c.estudianteId))));
+  const validos = delCurso.filter((c) => !bloqueos.has(c.estudianteId));
+  const rechazadosPorDeuda = delCurso.length - validos.length;
 
   // La lista de ese día ya se creó al crear la columna; esto solo la asegura (si falla, no importa:
   // las marcas igual aparecen porque la pantalla toma las fechas de las propias marcas).
@@ -152,7 +158,7 @@ export async function guardarMarcas(cursoId: string, cambios: CambioMarca[]): Pr
     if (error) return { error: `No se pudo guardar el cambio.${detalle(error)}` };
   }
 
-  return { ignorados };
+  return { ignorados, bloqueados: rechazadosPorDeuda };
 }
 
 /** Marca como "asistió" a todos los de una lista que aún están en blanco. */
@@ -168,7 +174,8 @@ export async function marcarTodosPresentes(cursoId: string, fecha: string): Prom
     .eq("curso_id", cursoId)
     .eq("fecha", fecha);
   const yaMarcados = new Set((existentes ?? []).map((e) => e.estudiante_id));
-  const pendientes = inscritos.filter((id) => !yaMarcados.has(id));
+  const bloqueos = await estudiantesBloqueados(inscritos);
+  const pendientes = inscritos.filter((id) => !yaMarcados.has(id) && !bloqueos.has(id));
 
   const { error: errorLista } = await asegurarLista(supabase, cursoId, fecha, v.id);
   if (errorLista) return { error: `No se pudo guardar. Intenta de nuevo.${detalle(errorLista)}` };

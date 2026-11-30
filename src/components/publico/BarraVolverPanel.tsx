@@ -27,7 +27,7 @@ const leer = () => {
 
 export function BarraVolverPanel() {
   const parametro = useSearchParams().get("volver");
-  usePathname(); // vuelve a leer el almacenamiento al cambiar de página
+  const ruta = usePathname(); // también vuelve a leer el almacenamiento al cambiar de página
   const guardado = useSyncExternalStore(suscribir, leer, () => null);
   const clave = parametro && DESTINOS[parametro] ? parametro : guardado;
 
@@ -58,7 +58,9 @@ export function BarraVolverPanel() {
         >
           <span aria-hidden>←</span> {destino.texto}
         </Link>
-        <span className="hidden text-white/70 sm:inline">Así ven la página las familias</span>
+        <span className="hidden text-white/70 sm:inline">
+          {ruta?.startsWith("/asistencia") ? "Así ven la pantalla los docentes" : "Así ven la página las familias"}
+        </span>
       </div>
     </div>
   );

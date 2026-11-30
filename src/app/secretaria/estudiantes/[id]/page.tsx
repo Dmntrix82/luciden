@@ -8,9 +8,8 @@ import { apellidosNombres } from "@/lib/panel-datos";
 import { actualizarEstudianteSecretaria } from "@/lib/actions/secretaria";
 import { FormularioInscripcion } from "@/components/panel/FormularioInscripcion";
 import { RegistrarPago } from "@/components/panel/RegistrarPago";
-import { BotonesWhatsApp, InsigniaCobro, Seccion } from "@/components/panel/Piezas";
-import { enlaceWhatsApp } from "@/lib/whatsapp";
-import { IconoWhatsApp } from "@/components/ui/IconosEducativos";
+import { ContactosWhatsApp, InsigniaCobro, Seccion } from "@/components/panel/Piezas";
+import { mensajeCobro } from "@/lib/whatsapp";
 
 export const metadata: Metadata = { title: "Ficha del estudiante — Secretaría" };
 
@@ -102,47 +101,77 @@ export default async function PaginaFichaEstudiante({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Seccion titulo="Contactos" descripcion="Toca un botón verde para abrir WhatsApp con ese contacto.">
-          {["vencido", "vence_hoy", "por_vencer"].includes(cobro.estado) ? (
-            <BotonesWhatsApp contactos={contactos} estudiante={estudiante.nombres} curso={principal} mensualidad={mensualidad} cobro={cobro} grande />
-          ) : contactos.length === 0 ? (
-            <p className="text-sm text-gray-500">Sin números registrados.</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {contactos.map((c, i) => {
-                const wa = enlaceWhatsApp(c.numero, `Hola, le escribimos del Instituto LUCIDEN sobre ${estudiante.nombres}.`);
-                return wa ? (
-                  <a key={i} href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-2 text-sm font-semibold text-white shadow-md transition-all hover:-translate-y-0.5 active:scale-95">
-                    <IconoWhatsApp className="h-5 w-5" /> {c.etiqueta ?? "Contacto"} · {c.numero}
-                  </a>
-                ) : (
-                  <span key={i} className="rounded-full bg-gray-100 px-3 py-1.5 text-sm text-gray-500">
-                    {c.etiqueta} · {c.numero}
-                  </span>
-                );
-              })}
+        <div className="flex flex-col gap-6">
+          <Seccion titulo="Contactos" descripcion="Toca una tarjeta verde para abrir WhatsApp con ese contacto (el mensaje ya viene escrito).">
+            <ContactosWhatsApp
+              contactos={contactos}
+              mensaje={
+                ["vencido", "vence_hoy", "por_vencer"].includes(cobro.estado)
+                  ? mensajeCobro({ estudiante: estudiante.nombres, curso: principal, mensualidad, cobro })
+                  : `Hola, le escribimos del Instituto LUCIDEN sobre ${estudiante.nombres}.`
+              }
+            />
+            {(autorizados ?? []).length > 0 && (
+              <div className="mt-5 border-t border-gray-100 pt-4">
+                <p className="mb-2 text-xs font-bold uppercase text-gray-400">Autorizados a recoger</p>
+                <ul className="flex flex-col gap-1.5 text-sm text-gray-700">
+                  {(autorizados ?? []).map((a) => (
+                    <li key={a.id} className="rounded-xl bg-slate-50 px-3 py-2">
+                      <b>{a.nombre}</b>
+                      {a.parentesco ? ` (${a.parentesco})` : ""}
+                      {a.cedula_identidad ? ` · CI ${a.cedula_identidad}` : ""}
+                      {a.telefono ? ` · ${a.telefono}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Seccion>
+
+          <Seccion titulo="Estado de cuenta" descripcion="Cómo van sus pagos hoy.">
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { t: "Mensualidad", v: `Bs. ${mensualidad.toFixed(2)}`, c: "bg-sky-50 text-azul-oscuro" },
+                { t: "Total pagado", v: `Bs. ${totalPagado.toFixed(2)}`, c: "bg-emerald-50 text-emerald-800" },
+                { t: "Próximo vencimiento", v: cobro.vencimiento ? fechaCorta(cobro.vencimiento) : "—", c: "bg-amber-50 text-amber-800" },
+                {
+                  t: cobro.montoAdeudado > 0 ? "Debe" : "Cuotas pendientes",
+                  v: cobro.montoAdeudado > 0 ? `Bs. ${cobro.montoAdeudado.toFixed(2)}` : String(cobro.cuotasPendientes),
+                  c: cobro.montoAdeudado > 0 ? "bg-rose-100 text-rose-700" : "bg-gray-50 text-gray-700",
+                },
+              ].map((x) => (
+                <div key={x.t} className={`rounded-2xl p-3 ${x.c}`}>
+                  <p className="text-[11px] font-extrabold uppercase tracking-wide opacity-70">{x.t}</p>
+                  <p className="text-xl font-extrabold leading-tight">{x.v}</p>
+                </div>
+              ))}
             </div>
-          )}
-          {(autorizados ?? []).length > 0 && (
-            <div className="mt-5 border-t border-gray-100 pt-4">
-              <p className="mb-2 text-xs font-bold uppercase text-gray-400">Autorizados a recoger</p>
-              <ul className="flex flex-col gap-1 text-sm text-gray-700">
-                {(autorizados ?? []).map((a) => (
-                  <li key={a.id}>
-                    <b>{a.nombre}</b>
-                    {a.parentesco ? ` (${a.parentesco})` : ""}
-                    {a.cedula_identidad ? ` · CI ${a.cedula_identidad}` : ""}
-                    {a.telefono ? ` · ${a.telefono}` : ""}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Seccion>
+            {(pagos ?? []).length > 0 && (
+              <p className="mt-3 text-xs font-semibold text-gray-500">
+                Último pago: <b className="text-azul-oscuro">Bs. {Number(pagos![0].monto).toFixed(2)}</b> el {fechaCorta(pagos![0].fecha_pago)}
+                {pagos![0].mes_correspondiente ? ` (${pagos![0].mes_correspondiente})` : ""}.
+              </p>
+            )}
+          </Seccion>
+        </div>
 
         <div id="pago">
-          <Seccion titulo="Cobrar mensualidad" descripcion="Registra lo que paga ahora: el acceso se actualiza al instante.">
-            <RegistrarPago estudianteId={id} mensualidad={mensualidad} sugerido={sugerido} hoy={hoy} />
+          <Seccion titulo="Cobrar mensualidad" descripcion="Elige cuántos meses paga: el monto se calcula solo y el acceso se actualiza al instante.">
+            <RegistrarPago
+              estudianteId={id}
+              mensualidad={mensualidad}
+              sugerido={sugerido}
+              hoy={hoy}
+              cobro={{
+                fecha_inicio: estudiante.fecha_inicio,
+                fecha_inscripcion: estudiante.fecha_inscripcion,
+                fecha_final: estudiante.fecha_final,
+                mensualidad,
+                estado_pago: estudiante.estado_pago,
+                abandono: estudiante.abandono,
+                totalPagado,
+              }}
+            />
           </Seccion>
         </div>
       </div>

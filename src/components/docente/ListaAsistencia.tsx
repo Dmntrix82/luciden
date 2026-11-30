@@ -12,12 +12,13 @@ import {
 } from "@/lib/actions/lista-asistencia";
 import { CalendarioFecha } from "@/components/panel/CalendarioFecha";
 import { ModalConfirmacion } from "@/components/ui/ModalConfirmacion";
+import { Ayuda } from "@/components/ui/Ayuda";
 import type { DatosLista } from "@/lib/lista-asistencia";
 import type { EstadoAsistencia } from "@/types/database";
 
 type Marcas = Record<string, EstadoAsistencia>;
 type Guardado = "ok" | "guardando" | "error";
-type Filtro = "todos" | "optimo" | "regular" | "preocupante";
+type Filtro = "todos" | "optimo" | "regular" | "preocupante" | "deben";
 
 /* ---------- Reglas ---------- */
 
@@ -51,7 +52,7 @@ function porcentaje(estudianteId: string, listas: string[], marcas: Marcas): { p
   return { pct: base === 0 ? null : Math.round(((p + l) / base) * 100), p, l, f };
 }
 
-function nivel(pct: number | null): { clave: Exclude<Filtro, "todos"> | "sin"; etiqueta: string; clase: string } {
+function nivel(pct: number | null): { clave: "optimo" | "regular" | "preocupante" | "sin"; etiqueta: string; clase: string } {
   if (pct === null) return { clave: "sin", etiqueta: "Sin datos", clase: "bg-gray-100 text-gray-500" };
   if (pct >= 80) return { clave: "optimo", etiqueta: "Óptimo", clase: "bg-emerald-100 text-emerald-700" };
   if (pct >= 60) return { clave: "regular", etiqueta: "Regular", clase: "bg-amber-100 text-amber-800" };
@@ -76,13 +77,16 @@ export function ListaAsistencia({
   datos,
   hoy,
   puedeEditar,
+  rutaCobro = null,
 }: {
   cursoId: string;
   datos: DatosLista;
   hoy: string;
   puedeEditar: boolean;
+  /** Si se indica (secretaría), cada estudiante que debe pagar muestra un enlace "Cobrar" a su ficha. */
+  rutaCobro?: string | null;
 }) {
-  const { estudiantes } = datos;
+  const { estudiantes, bloqueados } = datos;
   const [listas, setListas] = useState(datos.listas);
   const [marcas, setMarcas] = useState<Marcas>(datos.marcas);
   const [filtro, setFiltro] = useState<Filtro>("todos");
@@ -94,7 +98,7 @@ export function ListaAsistencia({
   const [borrando, setBorrando] = useState<string | null>(null);
   const [ayuda, setAyuda] = useState(false);
   const [tocada, setTocada] = useState<string | null>(null);
-  const [toque, setToque] = useState<{ id: number; texto: string; estado: EstadoAsistencia | null } | null>(null);
+  const [toque, setToque] = useState<{ id: number; texto: string; estado: EstadoAsistencia | "debe" | null } | null>(null);
   const avisoToque = useRef<ReturnType<typeof setTimeout> | null>(null);
   const contadorToque = useRef(0);
 
@@ -242,6 +246,19 @@ export function ListaAsistencia({
 
   function tocarCelda(estudianteId: string, fecha: string) {
     if (!puedeEditar) return;
+    const deudor = estudiantes.find((x) => x.id === estudianteId);
+    if (bloqueados[estudianteId]) {
+      // Quien debe pagar no puede pasar clases: la casilla está bloqueada
+      if (avisoToque.current) clearTimeout(avisoToque.current);
+      setToque({
+        id: ++contadorToque.current,
+        texto: `${deudor ? deudor.nombres.split(" ")[0] + " " + deudor.apellidos.split(" ")[0] : "Este estudiante"} debe pagar`,
+        estado: "debe",
+      });
+      avisoToque.current = setTimeout(() => setToque(null), 3200);
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate([30, 40, 30]);
+      return;
+    }
     const clave = `${estudianteId}|${fecha}`;
     setTocada(clave);
     const nuevo = siguiente(marcas[clave]);
@@ -273,7 +290,7 @@ export function ListaAsistencia({
     // Optimista: se llenan las casillas vacías
     setMarcas((m) => {
       const copia = { ...m };
-      for (const e of estudiantes) if (!copia[`${e.id}|${fecha}`]) copia[`${e.id}|${fecha}`] = "presente";
+      for (const e of estudiantes) if (!bloqueados[e.id] && !copia[`${e.id}|${fecha}`]) copia[`${e.id}|${fecha}`] = "presente";
       return copia;
     });
     try {
@@ -323,9 +340,9 @@ export function ListaAsistencia({
     () =>
       estudiantes.map((e) => {
         const r = porcentaje(e.id, listas, marcas);
-        return { ...e, ...r, nivel: nivel(r.pct) };
+        return { ...e, ...r, nivel: nivel(r.pct), bloqueo: bloqueados[e.id] ?? null };
       }),
-    [estudiantes, listas, marcas]
+    [estudiantes, listas, marcas, bloqueados]
   );
 
   const conteo = useMemo(() => {
@@ -333,6 +350,7 @@ export function ListaAsistencia({
     let suma = 0;
     let n = 0;
     for (const f of filas) {
+      if (f.bloqueo) continue; // quien debe pagar no entra en los promedios
       if (f.nivel.clave !== "sin") c[f.nivel.clave]++;
       if (f.pct !== null) {
         suma += f.pct;
@@ -342,12 +360,16 @@ export function ListaAsistencia({
     return { ...c, promedio: n ? Math.round(suma / n) : null };
   }, [filas]);
 
-  const visibles = filtro === "todos" ? filas : filas.filter((f) => f.nivel.clave === filtro);
+  const deudores = filas.filter((f) => f.bloqueo);
+  const habilitados = estudiantes.length - deudores.length;
+  const visibles =
+    filtro === "todos" ? filas : filtro === "deben" ? deudores : filas.filter((f) => !f.bloqueo && f.nivel.clave === filtro);
 
   const resumenColumna = (fecha: string) => {
     let presentes = 0;
     let marcadas = 0;
     for (const e of estudiantes) {
+      if (bloqueados[e.id]) continue;
       const m = marcas[`${e.id}|${fecha}`];
       if (m) marcadas++;
       if (m === "presente" || m === "atrasado") presentes++;
@@ -383,8 +405,13 @@ export function ListaAsistencia({
             </button>
           </>
         )}
+        <Ayuda
+          className="ml-auto"
+          titulo="Guardado automático"
+          texto="No hay botón de guardar: cada cambio se guarda solo. Si dice «Sin guardar» es que no hay internet; se reintenta solo y no se pierde nada."
+        >
         <span
-          className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-extrabold ${
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-extrabold ${
             guardado === "ok"
               ? "bg-emerald-100 text-emerald-700"
               : guardado === "guardando"
@@ -396,6 +423,7 @@ export function ListaAsistencia({
           {guardado === "guardando" && <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-300 border-t-amber-700" />}
           {guardado === "ok" ? "✓ Todo guardado" : guardado === "guardando" ? "Guardando…" : "⚠ Sin guardar"}
         </span>
+        </Ayuda>
       </div>
 
       {aviso && (
@@ -420,6 +448,42 @@ export function ListaAsistencia({
         </p>
       )}
 
+      {/* ===== Alerta: estudiantes que deben pagar ===== */}
+      {deudores.length > 0 && (
+        <div className="entrada overflow-hidden rounded-3xl bg-gradient-to-r from-rose-700 via-red-600 to-rose-600 p-4 text-white shadow-xl shadow-red-600/30 ring-2 ring-red-300" role="alert">
+          <div className="flex items-start gap-3">
+            <span className="grid h-12 w-12 shrink-0 animate-pulse place-items-center rounded-2xl bg-white/20 text-2xl ring-2 ring-white/40" aria-hidden>
+              🚫
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-extrabold leading-tight">
+                {deudores.length === 1 ? "1 estudiante DEBE PAGAR" : `${deudores.length} estudiantes DEBEN PAGAR`}
+              </p>
+              <p className="text-sm font-semibold text-white/90">
+                No deben pasar clases hasta regularizar su mensualidad. Su asistencia está bloqueada y se desbloquea sola cuando se registre el pago.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {deudores.map((d) => (
+                  <span key={d.id} className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-red-700">
+                    {d.apellidos.split(" ")[0]} {d.nombres.split(" ")[0]} · {d.bloqueo!.dias} {d.bloqueo!.dias === 1 ? "día" : "días"}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-2 text-xs font-semibold text-white/80">
+                {rutaCobro ? "Toca «Cobrar» junto a su nombre para registrar el pago." : "Avisa en secretaría o dirección para que regularicen su pago."}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFiltro((f) => (f === "deben" ? "todos" : "deben"))}
+            className="mt-3 w-full rounded-xl bg-white/15 py-2 text-sm font-extrabold ring-1 ring-white/40 transition-all active:scale-[0.98]"
+          >
+            {filtro === "deben" ? "Ver a todos los estudiantes" : "Ver solo a quienes deben pagar"}
+          </button>
+        </div>
+      )}
+
       {/* ===== Resumen del curso ===== */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(
@@ -430,18 +494,32 @@ export function ListaAsistencia({
             { clave: "preocupante", titulo: "Preocupantes", valor: conteo.preocupante, sub: "menos de 60%", clase: "bg-rose-100 text-rose-700" },
           ] as const
         ).map((t) => (
-          <button
+          <Ayuda
             key={t.clave}
-            type="button"
-            onClick={() => setFiltro((f) => (f === t.clave || t.clave === "todos" ? "todos" : t.clave))}
-            className={`rounded-2xl p-3 text-left transition-all active:scale-95 ${t.clase} ${
-              filtro === t.clave && t.clave !== "todos" ? "ring-4 ring-azul-brillante/40" : "ring-1 ring-black/5"
-            }`}
+            bloque
+            titulo={t.titulo}
+            texto={
+              t.clave === "todos"
+                ? "Promedio del porcentaje de asistencia de todos los estudiantes del curso (sin contar a quienes deben pagar)."
+                : t.clave === "optimo"
+                  ? "Estudiantes con 80% o más de asistencia: van muy bien. Toca para ver solo a ese grupo."
+                  : t.clave === "regular"
+                    ? "Estudiantes con entre 60% y 79%: conviene vigilarlos. Toca para ver solo a ese grupo."
+                    : "Estudiantes con menos de 60%: faltan mucho y hay que hablar con ellos o sus familias. Toca para ver solo a ese grupo."
+            }
           >
-            <p className="text-[11px] font-extrabold uppercase tracking-wide opacity-70">{t.titulo}</p>
-            <p className="text-2xl font-extrabold leading-tight">{t.valor}</p>
-            <p className="text-[11px] font-semibold opacity-80">{t.sub}</p>
-          </button>
+            <button
+              type="button"
+              onClick={() => setFiltro((f) => (f === t.clave || t.clave === "todos" ? "todos" : t.clave))}
+              className={`w-full rounded-2xl p-3 text-left transition-all active:scale-95 ${t.clase} ${
+                filtro === t.clave && t.clave !== "todos" ? "ring-4 ring-azul-brillante/40" : "ring-1 ring-black/5"
+              }`}
+            >
+              <p className="text-[11px] font-extrabold uppercase tracking-wide opacity-70">{t.titulo}</p>
+              <p className="text-2xl font-extrabold leading-tight">{t.valor}</p>
+              <p className="text-[11px] font-semibold opacity-80">{t.sub}</p>
+            </button>
+          </Ayuda>
         ))}
       </div>
 
@@ -475,24 +553,41 @@ export function ListaAsistencia({
               <b>Todo se guarda solo</b> en cuanto tocas: no hay botón de guardar.
             </li>
             <li>Los permisos no bajan el porcentaje. Óptimo ≥ 80% · Regular 60–79% · Preocupante &lt; 60%.</li>
+            <li>
+              <b>D = Debe pagar</b>: lo pone el sistema solo cuando la mensualidad venció. No se puede cambiar: se quita cuando
+              secretaría o dirección registran el pago.
+            </li>
           </ul>
         </div>
       )}
 
       {/* ===== Leyenda (siempre visible) ===== */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-white px-4 py-2.5 text-[13px] font-bold text-azul-oscuro shadow-sm ring-1 ring-sky-100" aria-label="Significado de las letras">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500 text-xs font-extrabold text-white">P</span> Asistió
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-sky-500 text-xs font-extrabold text-white">L</span> Permiso (licencia)
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-rose-500 text-xs font-extrabold text-white">F</span> Falta
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-gray-500">
-          <span className="grid h-6 w-6 place-items-center rounded-full border-2 border-dashed border-gray-300 text-xs text-gray-300">–</span> Sin marcar
-        </span>
+        <Ayuda titulo="P · Asistió" texto="El estudiante vino a clase. Cuenta a favor de su porcentaje de asistencia.">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500 text-xs font-extrabold text-white">P</span> Asistió
+          </span>
+        </Ayuda>
+        <Ayuda titulo="L · Permiso (licencia)" texto="Faltó pero avisó o tiene justificación. No baja su porcentaje de asistencia.">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-sky-500 text-xs font-extrabold text-white">L</span> Permiso (licencia)
+          </span>
+        </Ayuda>
+        <Ayuda titulo="F · Falta" texto="No vino y no avisó. Baja su porcentaje de asistencia.">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-rose-500 text-xs font-extrabold text-white">F</span> Falta
+          </span>
+        </Ayuda>
+        <Ayuda titulo="D · Debe pagar" texto="Lo pone el sistema solo cuando la mensualidad venció. El estudiante no debe pasar clases y su casilla queda bloqueada hasta que se registre el pago.">
+          <span className="inline-flex items-center gap-1.5 text-rose-800">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-rose-900 text-xs font-extrabold text-white ring-2 ring-rose-300">D</span> Debe pagar (automático)
+          </span>
+        </Ayuda>
+        <Ayuda titulo="Sin marcar" texto="Todavía no se anotó nada. Toca la casilla: 1 vez asistió, 2 permiso, 3 falta, 4 vuelve a vacía.">
+          <span className="inline-flex items-center gap-1.5 text-gray-500">
+            <span className="grid h-6 w-6 place-items-center rounded-full border-2 border-dashed border-gray-300 text-xs text-gray-300">–</span> Sin marcar
+          </span>
+        </Ayuda>
       </div>
 
       {/* ===== Tabla ===== */}
@@ -520,17 +615,21 @@ export function ListaAsistencia({
                       <span className="text-sm font-extrabold text-azul-oscuro">{info.corta}</span>
                       {info.anio !== Number(hoy.slice(0, 4)) && <span className="text-[9px] font-bold text-gray-400">{info.anio}</span>}
                       {esHoy && <span className="rounded-full bg-amber-300 px-1.5 text-[9px] font-extrabold text-azul-oscuro">HOY</span>}
-                      <span className="text-[10px] font-bold text-gray-500">
-                        ✓ {presentes}/{estudiantes.length}
-                      </span>
+                      <Ayuda titulo="Asistentes del día" texto={`${presentes} de ${habilitados} estudiantes asistieron ese día (no se cuenta a quienes deben pagar).`}>
+                        <span className="text-[10px] font-bold text-gray-500">
+                          ✓ {presentes}/{habilitados}
+                        </span>
+                      </Ayuda>
                       {puedeEditar && (
-                        <button
-                          type="button"
-                          onClick={() => todosPresentes(f)}
-                          className="mt-0.5 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-700 transition-all active:scale-90"
-                        >
-                          Todos ✓
-                        </button>
+                        <Ayuda titulo="Todos ✓" texto="Marca como «asistió» a todos los que están en blanco en esta columna. Después solo cambias a quienes faltaron o tienen permiso.">
+                          <button
+                            type="button"
+                            onClick={() => todosPresentes(f)}
+                            className="mt-0.5 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-700 transition-all active:scale-90"
+                          >
+                            Todos ✓
+                          </button>
+                        </Ayuda>
                       )}
                       {puedeEditar && marcadas === 0 && (
                         <button type="button" onClick={() => setBorrando(f)} className="text-[10px] font-bold text-gray-300 hover:text-rose-500" aria-label={`Borrar la lista del ${info.corta}`}>
@@ -548,36 +647,79 @@ export function ListaAsistencia({
               <tr key={e.id} className="group">
                 <th
                   scope="row"
-                  className="sticky left-0 z-10 w-[9.75rem] min-w-[9.75rem] border-b border-r border-sky-50 bg-white px-3 py-2 text-left font-normal group-odd:bg-slate-50 sm:w-60 sm:min-w-[15rem]"
+                  className={`sticky left-0 z-10 w-[9.75rem] min-w-[9.75rem] border-b border-r px-3 py-2 text-left font-normal sm:w-60 sm:min-w-[15rem] ${
+                    e.bloqueo
+                      ? "border-l-4 border-b-rose-200 border-l-red-600 border-r-rose-200 bg-rose-100 group-odd:bg-rose-100"
+                      : "border-sky-50 bg-white group-odd:bg-slate-50"
+                  }`}
                 >
-                  <p className="line-clamp-1 text-[13px] font-extrabold leading-tight text-azul-oscuro">{e.apellidos}</p>
-                  <p className="line-clamp-1 text-xs leading-tight text-gray-600">{e.nombres}</p>
-                  <p className="mt-1 flex items-center gap-1">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${e.nivel.clase}`}>
-                      {e.pct === null ? "—" : `${e.pct}%`}
-                    </span>
-                    <span className="hidden text-[10px] font-semibold text-gray-400 sm:inline">
-                      {e.pct === null ? "" : `${e.nivel.etiqueta} · P${e.p} L${e.l} F${e.f}`}
-                    </span>
-                  </p>
+                  <p className={`line-clamp-1 text-[13px] font-extrabold leading-tight ${e.bloqueo ? "text-red-800" : "text-azul-oscuro"}`}>{e.apellidos}</p>
+                  <p className={`line-clamp-1 text-xs leading-tight ${e.bloqueo ? "text-red-700" : "text-gray-600"}`}>{e.nombres}</p>
+                  {e.bloqueo ? (
+                    <div className="mt-1 flex flex-col gap-1">
+                      <span className="inline-flex w-fit animate-pulse items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-white">
+                        🚫 Debe pagar
+                      </span>
+                      <span className="text-[10px] font-bold text-red-700">
+                        Venció hace {e.bloqueo.dias} {e.bloqueo.dias === 1 ? "día" : "días"} · no debe pasar clases
+                      </span>
+                      {rutaCobro && (
+                        <a href={`${rutaCobro}/${e.id}#pago`} className="w-fit rounded-lg bg-red-700 px-2.5 py-1 text-[11px] font-extrabold text-white shadow active:scale-95">
+                          💵 Cobrar
+                        </a>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-1 flex items-center gap-1">
+                      <Ayuda
+                        titulo={e.pct === null ? "Sin datos" : `${e.pct}% · ${e.nivel.etiqueta}`}
+                        texto={
+                          e.pct === null
+                            ? "Todavía no hay asistencias marcadas para calcular su porcentaje."
+                            : `Asistencia: ${e.p} veces presente, ${e.l} con permiso y ${e.f} faltas. Los permisos no bajan el porcentaje. Óptimo: 80% o más · Regular: 60 a 79% · Preocupante: menos de 60%.`
+                        }
+                      >
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${e.nivel.clase}`}>
+                          {e.pct === null ? "—" : `${e.pct}%`}
+                        </span>
+                      </Ayuda>
+                      <span className="hidden text-[10px] font-semibold text-gray-400 sm:inline">
+                        {e.pct === null ? "" : `${e.nivel.etiqueta} · P${e.p} L${e.l} F${e.f}`}
+                      </span>
+                    </p>
+                  )}
                 </th>
                 {listas.map((f) => {
                   const clave = `${e.id}|${f}`;
                   const estado = marcas[clave];
                   const est = estado ? ESTILO_CELDA[estado] : null;
+                  // Quien debe pagar: desde su fecha de vencimiento la casilla muestra "D" (bloqueada)
+                  const esDebe = !!e.bloqueo && !est && f >= e.bloqueo.vencimiento;
+                  const letra = esDebe ? "D" : est ? est.letra : "–";
                   return (
-                    <td key={f} className={`border-b border-sky-50 px-1 py-1.5 text-center group-odd:bg-slate-50 ${f === hoy ? "bg-amber-50/60 group-odd:bg-amber-50/80" : ""} ${recien === f ? "columna-nueva" : ""}`}>
+                    <td
+                      key={f}
+                      className={`border-b px-1 py-1.5 text-center ${
+                        e.bloqueo ? "border-rose-200 bg-rose-50 group-odd:bg-rose-50" : `border-sky-50 group-odd:bg-slate-50 ${f === hoy ? "bg-amber-50/60 group-odd:bg-amber-50/80" : ""}`
+                      } ${recien === f ? "columna-nueva" : ""}`}
+                    >
                       <button
                         key={`${clave}-${estado ?? "v"}`}
                         type="button"
                         disabled={!puedeEditar}
                         onClick={() => tocarCelda(e.id, f)}
-                        aria-label={`${e.apellidos} ${e.nombres}, ${partesFecha(f).corta}: ${est ? est.nombre : "sin marcar"}`}
+                        aria-label={`${e.apellidos} ${e.nombres}, ${partesFecha(f).corta}: ${esDebe ? "debe pagar, bloqueado" : est ? est.nombre : "sin marcar"}`}
                         className={`${tocada === clave ? "celda-pop" : ""} mx-auto grid h-11 w-11 touch-manipulation select-none place-items-center rounded-full text-base font-extrabold transition-transform active:scale-90 disabled:cursor-default ${
-                          est ? `${est.clase} shadow-md` : "border-2 border-dashed border-gray-300 bg-white text-gray-300"
+                          esDebe
+                            ? "bg-rose-900 text-white ring-4 ring-rose-300"
+                            : est
+                              ? `${est.clase} shadow-md ${e.bloqueo ? "opacity-60" : ""}`
+                              : e.bloqueo
+                                ? "border-2 border-dashed border-rose-300 bg-rose-50 text-rose-300"
+                                : "border-2 border-dashed border-gray-300 bg-white text-gray-300"
                         }`}
                       >
-                        {est ? est.letra : "–"}
+                        {letra}
                       </button>
                     </td>
                   );
@@ -612,14 +754,24 @@ export function ListaAsistencia({
           role="status"
           aria-live="polite"
         >
-          <span
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-extrabold shadow-xl ${
-              toque.estado ? ESTILO_CELDA[toque.estado].clase : "bg-gray-700 text-white"
-            }`}
-          >
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-white/25 text-xs">{toque.estado ? ESTILO_CELDA[toque.estado].letra : "–"}</span>
-            {toque.texto}: {toque.estado ? ESTILO_CELDA[toque.estado].nombre : "Sin marcar"}
-          </span>
+          {toque.estado === "debe" ? (
+            <span className="inline-flex max-w-md items-center gap-2 rounded-2xl bg-red-700 px-4 py-3 text-sm font-extrabold text-white shadow-2xl ring-2 ring-red-300">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/25 text-base">🚫</span>
+              <span>
+                {toque.texto}: no puede pasar clases.
+                <span className="block text-xs font-semibold text-white/85">Su asistencia se desbloquea al registrar el pago.</span>
+              </span>
+            </span>
+          ) : (
+            <span
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-extrabold shadow-xl ${
+                toque.estado ? ESTILO_CELDA[toque.estado].clase : "bg-gray-700 text-white"
+              }`}
+            >
+              <span className="grid h-6 w-6 place-items-center rounded-full bg-white/25 text-xs">{toque.estado ? ESTILO_CELDA[toque.estado].letra : "–"}</span>
+              {toque.texto}: {toque.estado ? ESTILO_CELDA[toque.estado].nombre : "Sin marcar"}
+            </span>
+          )}
         </div>
       )}
 

@@ -5,6 +5,7 @@ import { fechaCorta } from "@/lib/bolivia";
 import { enlaceWhatsApp } from "@/lib/whatsapp";
 import { InsigniaCobro, Seccion, TituloPagina } from "@/components/panel/Piezas";
 import { IconoWhatsApp } from "@/components/ui/IconosEducativos";
+import { Ayuda } from "@/components/ui/Ayuda";
 
 export const metadata: Metadata = { title: "Estudiantes — Secretaría" };
 
@@ -18,6 +19,15 @@ const FILTROS = [
   { clave: "al_dia", etiqueta: "Al día" },
   { clave: "inactivo", etiqueta: "Inactivos" },
 ] as const;
+
+const AYUDA_FILTRO: Record<string, string> = {
+  todos: "Todos los estudiantes inscritos, sin filtrar.",
+  vencido: "Mensualidad vencida: NO deben ingresar a clase hasta que paguen.",
+  vence_hoy: "Su mensualidad vence hoy: cóbrala o avísales por WhatsApp.",
+  por_vencer: "Su mensualidad vence en los próximos 3 días.",
+  al_dia: "Tienen todas las mensualidades pagadas hasta hoy.",
+  inactivo: "Abandonaron el curso o fueron desactivados. No se les cobra.",
+};
 
 const COLORES_ETIQUETA = [
   "bg-sky-100 text-sky-800",
@@ -109,17 +119,18 @@ export default async function PaginaEstudiantesSecretaria({
       {/* Filtros por estado */}
       <div className="flex flex-wrap gap-2">
         {FILTROS.map((f) => (
-          <Link
-            key={f.clave}
-            href={enlace({ estado: f.clave, pagina: "" })}
-            className={`rounded-full px-4 py-2 text-sm font-bold transition-all active:scale-95 ${
-              estado === f.clave
-                ? "bg-azul-brillante text-white shadow-lg shadow-azul-brillante/30"
-                : "bg-white text-gray-600 shadow hover:-translate-y-0.5 hover:text-azul-brillante"
-            }`}
-          >
-            {f.etiqueta} <span className="opacity-70">({cuenta[f.clave]})</span>
-          </Link>
+          <Ayuda key={f.clave} titulo={f.etiqueta} texto={AYUDA_FILTRO[f.clave]}>
+            <Link
+              href={enlace({ estado: f.clave, pagina: "" })}
+              className={`rounded-full px-4 py-2 text-sm font-bold transition-all active:scale-95 ${
+                estado === f.clave
+                  ? "bg-azul-brillante text-white shadow-lg shadow-azul-brillante/30"
+                  : "bg-white text-gray-600 shadow hover:-translate-y-0.5 hover:text-azul-brillante"
+              }`}
+            >
+              {f.etiqueta} <span className="opacity-70">({cuenta[f.clave]})</span>
+            </Link>
+          </Ayuda>
         ))}
       </div>
 
@@ -160,13 +171,13 @@ export default async function PaginaEstudiantesSecretaria({
           <table className="w-full min-w-[920px] text-left text-sm">
             <thead className="text-xs uppercase tracking-wide text-gray-400">
               <tr>
-                <th className="pb-2 pr-3">Carnet / Código</th>
+                <th className="pb-2 pr-3"><Ayuda titulo="Carnet / Código" texto="Arriba: cédula de identidad. Abajo en gris: código interno del estudiante, que el sistema crea solo.">Carnet / Código</Ayuda></th>
                 <th className="pb-2 pr-3">Apellidos y nombres</th>
                 <th className="pb-2 pr-3">Cursos</th>
                 <th className="pb-2 pr-3">Celular</th>
-                <th className="pb-2 pr-3">Mensualidad</th>
-                <th className="pb-2 pr-3">Vence</th>
-                <th className="pb-2">Estado</th>
+                <th className="pb-2 pr-3"><Ayuda titulo="Mensualidad" texto="Lo que paga cada mes por sus cursos, en bolivianos.">Mensualidad</Ayuda></th>
+                <th className="pb-2 pr-3"><Ayuda titulo="Vence" texto="Fecha de su próxima mensualidad. Siempre vence el mismo día de cada mes en que empezó el curso.">Vence</Ayuda></th>
+                <th className="pb-2"><Ayuda titulo="Estado" texto="Si está al día, por vencer, vencido (sin acceso) o inactivo. Pasa el cursor sobre cada etiqueta para ver qué significa.">Estado</Ayuda></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">

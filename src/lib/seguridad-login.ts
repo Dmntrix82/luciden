@@ -55,3 +55,16 @@ export async function registrarFallo(admin: Admin, claves: { porUsuario: string;
 export async function limpiarFallos(admin: Admin, claveUsuario: string) {
   await admin.from("intentos_login").delete().eq("clave", claveUsuario);
 }
+
+/* ---- Pantalla de asistencia (tablet pública) ----
+ * Cualquiera puede abrirla, así que se limita cuántos códigos incorrectos puede probar una misma IP:
+ * así no se pueden adivinar los códigos de 4 dígitos probándolos todos. */
+const MAX_FALLOS_ASISTENCIA = 20;
+
+export async function minutosBloqueadoAsistencia(admin: Admin, ip: string): Promise<number> {
+  return minutosBloqueado(admin, [hash(`a|${ip}`)]);
+}
+
+export async function registrarFalloAsistencia(admin: Admin, ip: string) {
+  await sumarFallo(admin, hash(`a|${ip}`), MAX_FALLOS_ASISTENCIA);
+}

@@ -30,8 +30,7 @@ export default async function PaginaDocentesDirectora() {
         descripcion="Lista, código de asistencia, sueldo y desempeño de cada docente."
         acciones={
           <Link
-            href="/asistencia"
-            target="_blank"
+            href="/asistencia?volver=direccion"
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-400 px-4 py-2.5 text-sm font-bold text-azul-oscuro shadow-lg shadow-amber-400/30 transition-all hover:-translate-y-0.5 active:scale-95"
           >
             <IconoTeclado className="h-5 w-5" /> Abrir pantalla de asistencia (tablet)

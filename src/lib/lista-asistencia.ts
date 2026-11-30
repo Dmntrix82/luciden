@@ -1,4 +1,5 @@
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { estudiantesBloqueados, type Bloqueo } from "@/lib/bloqueo-pago";
 import type { EstadoAsistencia } from "@/types/database";
 
 export interface EstudianteLista {
@@ -15,6 +16,8 @@ export interface DatosLista {
   listas: string[];
   /** Clave `${estudianteId}|${fecha}` → estado. Las casillas vacías no aparecen. */
   marcas: Record<string, EstadoAsistencia>;
+  /** Estudiantes que deben pagar (mensualidad vencida): no pueden pasar clases. */
+  bloqueados: Record<string, Bloqueo>;
 }
 
 /** Carga los estudiantes del curso (principal + adicional), sus listas y sus marcas. */
@@ -59,9 +62,12 @@ export async function cargarDatosLista(cursoId: string): Promise<DatosLista> {
     fechas.add(m.fecha); // por si hay marcas antiguas sin lista registrada
   }
 
+  const bloqueos = await estudiantesBloqueados(estudiantes.map((e) => e.id));
+
   return {
     estudiantes,
     listas: Array.from(fechas).sort().reverse(),
     marcas: mapaMarcas,
+    bloqueados: Object.fromEntries(bloqueos),
   };
 }

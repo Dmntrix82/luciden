@@ -5,6 +5,7 @@ import { refrescarPublico } from "@/lib/refrescar-publico";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { hoyBolivia } from "@/lib/bolivia";
+import { mensajeCursoLleno } from "@/lib/cupos";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 import type { EstadoPago, EstadoSolicitud, Sexo } from "@/types/database";
 
@@ -141,6 +142,14 @@ export async function inscribirEstudiante(_prev: EstadoFormulario, f: FormData):
   if (problema) return problema;
 
   const supabase = await crearClienteServidor();
+
+  // No se inscribe en un curso lleno (así no pasa de 11/10)
+  const idsCursos = [datos.curso_id!, ...f.getAll("cursos_extra").map(String).filter((c) => c && c !== datos.curso_id)];
+  for (const cid of idsCursos) {
+    const lleno = await mensajeCursoLleno(supabase, cid);
+    if (lleno) return { error: lleno, campo: cid === datos.curso_id ? "curso_id" : undefined };
+  }
+
   const mensualidad = await resolverMensualidad(supabase, datos.curso_id!, mensualidadTexto);
 
   let nuevoId: string | null = null;
@@ -187,6 +196,18 @@ export async function actualizarEstudianteSecretaria(
   if (problema) return problema;
 
   const supabase = await crearClienteServidor();
+
+  const [{ data: actual }, { data: extrasActuales }] = await Promise.all([
+    supabase.from("estudiantes").select("curso_id").eq("id", id).single(),
+    supabase.from("estudiante_cursos").select("curso_id").eq("estudiante_id", id),
+  ]);
+  const yaEstaba = new Set([actual?.curso_id, ...(extrasActuales ?? []).map((x) => x.curso_id)]);
+  const idsNuevos = [datos.curso_id!, ...f.getAll("cursos_extra").map(String).filter((c) => c && c !== datos.curso_id)].filter((c) => !yaEstaba.has(c));
+  for (const cid of idsNuevos) {
+    const lleno = await mensajeCursoLleno(supabase, cid, id);
+    if (lleno) return { error: lleno, campo: cid === datos.curso_id ? "curso_id" : undefined };
+  }
+
   const mensualidad = await resolverMensualidad(supabase, datos.curso_id!, mensualidadTexto);
   const codigo = texto(f.get("codigo_estudiante"));
 

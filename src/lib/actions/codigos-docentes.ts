@@ -5,6 +5,8 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { hoyBolivia, horaBolivia } from "@/lib/bolivia";
+import { esEditorActivo } from "@/lib/personal-estado";
+import { ipDelCliente, minutosBloqueadoAsistencia, registrarFalloAsistencia } from "@/lib/seguridad-login";
 
 export interface EstadoCodigo {
   error?: string;
@@ -60,24 +62,37 @@ export interface ResultadoMarcado {
   hora?: string;
 }
 
-const ROLES_PANTALLA = ["secretaria", "admin_contenido", "admin_db"];
-
-/** Pantalla de la tablet: el docente teclea su código y se registra entrada o salida. */
+/**
+ * Pantalla de la tablet: es PÚBLICA (no necesita sesión). El docente teclea su código y se
+ * registra la entrada o la salida con la hora exacta (con segundos) de La Paz.
+ */
 export async function registrarConCodigo(codigo: string): Promise<ResultadoMarcado> {
-  const usuario = await obtenerUsuarioActual();
-  if (!usuario?.perfil || !ROLES_PANTALLA.includes(usuario.perfil.rol)) {
-    return { ok: false, mensaje: "Esta pantalla debe estar iniciada con la cuenta de secretaría o dirección." };
-  }
   if (!/^\d{4}$/.test(codigo)) return { ok: false, mensaje: "El código tiene 4 números." };
 
-  const admin = crearClienteAdmin();
+  let admin;
+  try {
+    admin = crearClienteAdmin();
+  } catch {
+    return { ok: false, mensaje: "La pantalla no está configurada. Avisa a secretaría." };
+  }
+
+  // Freno a quien pruebe códigos al azar
+  const ip = await ipDelCliente();
+  const espera = await minutosBloqueadoAsistencia(admin, ip);
+  if (espera > 0) {
+    return { ok: false, mensaje: `Demasiados códigos incorrectos. Espera ${espera} minuto${espera === 1 ? "" : "s"}.` };
+  }
+
   const { data: docente } = await admin
     .from("docentes")
     .select("id, nombres")
     .eq("codigo_asistencia", codigo)
     .maybeSingle();
 
-  if (!docente) return { ok: false, mensaje: "Código incorrecto. Inténtalo otra vez." };
+  if (!docente) {
+    await registrarFalloAsistencia(admin, ip);
+    return { ok: false, mensaje: "Código incorrecto. Inténtalo otra vez." };
+  }
 
   const fecha = hoyBolivia();
   const hora = horaBolivia();
@@ -92,10 +107,10 @@ export async function registrarConCodigo(codigo: string): Promise<ResultadoMarca
   if (!existente) {
     const { error } = await admin
       .from("asistencia_docentes")
-      .insert({ docente_id: docente.id, fecha, hora_llegada: hora, registrado_por: usuario.id });
+      .insert({ docente_id: docente.id, fecha, hora_llegada: hora, origen: "codigo" });
     if (error) return { ok: false, mensaje: "No se pudo registrar. Avisa a secretaría." };
-    revalidatePath("/admin-contenido");
-    revalidatePath("/admin-contenido/docentes");
+    revalidatePath("/secretaria", "layout");
+    revalidatePath("/admin-contenido", "layout");
     return { ok: true, tipo: "entrada", nombre: docente.nombres, hora, mensaje: "Entrada registrada" };
   }
 
@@ -107,10 +122,48 @@ export async function registrarConCodigo(codigo: string): Promise<ResultadoMarca
     }
     const { error } = await admin.from("asistencia_docentes").update({ hora_salida: hora }).eq("id", existente.id);
     if (error) return { ok: false, mensaje: "No se pudo registrar la salida." };
-    revalidatePath("/admin-contenido");
-    revalidatePath("/admin-contenido/docentes");
+    revalidatePath("/secretaria", "layout");
+    revalidatePath("/admin-contenido", "layout");
     return { ok: true, tipo: "salida", nombre: docente.nombres, hora, mensaje: "Salida registrada" };
   }
 
   return { ok: false, nombre: docente.nombres, mensaje: "Hoy ya registraste tu entrada y tu salida." };
+}
+
+/**
+ * Corrige una marca hecha por error (por ejemplo, un docente tecleó el código de otro).
+ * SOLO la secretaría (con contrato vigente), la dirección o el administrador pueden hacerlo.
+ */
+export async function eliminarMarcaDocente(
+  marcaId: string,
+  que: "salida" | "todo"
+): Promise<{ error?: string }> {
+  const usuario = await obtenerUsuarioActual();
+  const rol = usuario?.perfil?.rol;
+  if (!usuario?.perfil?.activo || !rol || !["secretaria", "admin_contenido", "admin_db"].includes(rol)) {
+    return { error: "Solo la secretaría o la dirección pueden corregir marcas." };
+  }
+
+  let admin;
+  try {
+    admin = crearClienteAdmin();
+  } catch {
+    return { error: "Falta configurar la clave de servicio en el servidor." };
+  }
+
+  if (rol === "secretaria") {
+    const { data: sec } = await admin.from("secretarias").select("fecha_final").eq("id", usuario.id).maybeSingle();
+    if (!sec || !esEditorActivo(sec.fecha_final)) return { error: "Tu contrato venció: no puedes modificar marcas." };
+  }
+
+  const { error } =
+    que === "salida"
+      ? await admin.from("asistencia_docentes").update({ hora_salida: null }).eq("id", marcaId)
+      : await admin.from("asistencia_docentes").delete().eq("id", marcaId);
+  if (error) return { error: "No se pudo corregir la marca. Intenta de nuevo." };
+
+  revalidatePath("/asistencia");
+  revalidatePath("/secretaria", "layout");
+  revalidatePath("/admin-contenido", "layout");
+  return {};
 }

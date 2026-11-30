@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { registrarConCodigo, type ResultadoMarcado } from "@/lib/actions/codigos-docentes";
 
 const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "borrar", "0", "ok"] as const;
@@ -22,6 +23,7 @@ export function TecladoAsistencia() {
   const [enProgreso, iniciar] = useTransition();
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ahora = useRelojBolivia();
+  const router = useRouter();
 
   const hora = ahora
     ? new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(ahora)
@@ -34,6 +36,7 @@ export function TecladoAsistencia() {
     iniciar(async () => {
       const r = await registrarConCodigo(valor);
       setResultado(r);
+      if (r.ok) router.refresh(); // actualiza la lista de marcas (la ven secretaría y dirección)
       setCodigo("");
       if (temporizador.current) clearTimeout(temporizador.current);
       temporizador.current = setTimeout(() => setResultado(null), 4500);
@@ -45,9 +48,7 @@ export function TecladoAsistencia() {
     if (tecla === "borrar") return setCodigo((c) => c.slice(0, -1));
     if (tecla === "ok") return codigo.length === 4 ? enviar(codigo) : undefined;
     if (codigo.length >= 4) return;
-    const nuevo = codigo + tecla;
-    setCodigo(nuevo);
-    if (nuevo.length === 4) enviar(nuevo);
+    setCodigo(codigo + tecla);
   }
 
   useEffect(() => {
@@ -72,7 +73,9 @@ export function TecladoAsistencia() {
       </div>
 
       <div className="rounded-3xl bg-white/95 p-6 shadow-2xl shadow-black/30">
-        <p className="mb-4 text-center text-lg font-bold text-azul-oscuro">Ingresa tu código de 4 dígitos</p>
+        <p className="mb-4 text-center text-lg font-bold text-azul-oscuro">
+          {codigo.length === 4 ? "Revisa tu código y pulsa ✓" : "Ingresa tu código de 4 dígitos"}
+        </p>
 
         <div className="mb-6 flex justify-center gap-3" aria-live="polite">
           {[0, 1, 2, 3].map((i) => (
@@ -82,7 +85,7 @@ export function TecladoAsistencia() {
                 codigo[i] ? "scale-105 border-azul-brillante bg-azul-brillante/10 text-azul-brillante" : "border-gray-200 text-gray-300"
               }`}
             >
-              {codigo[i] ? "●" : "○"}
+              {codigo[i] ?? "○"}
             </span>
           ))}
         </div>
@@ -97,7 +100,7 @@ export function TecladoAsistencia() {
               aria-label={t === "borrar" ? "Borrar" : t === "ok" ? "Confirmar" : t}
               className={`h-16 rounded-2xl text-2xl font-extrabold shadow-md transition-all active:scale-90 disabled:opacity-50 ${
                 t === "ok"
-                  ? "bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-emerald-500/40"
+                  ? `bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-emerald-500/40 ${codigo.length === 4 ? "animate-pulse ring-4 ring-emerald-300" : "opacity-60"}`
                   : t === "borrar"
                     ? "bg-rose-100 text-rose-600"
                     : "bg-slate-100 text-azul-oscuro hover:bg-sky-100"

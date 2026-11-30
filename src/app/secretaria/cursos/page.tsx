@@ -4,6 +4,7 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import { formatearHorario } from "@/lib/dias-semana";
 import { gradienteDe } from "@/lib/publico-util";
 import { TituloPagina } from "@/components/panel/Piezas";
+import { Ayuda } from "@/components/ui/Ayuda";
 
 export const metadata: Metadata = { title: "Cursos — Secretaría" };
 
@@ -13,7 +14,7 @@ export default async function PaginaCursosSecretaria() {
     supabase.from("cursos").select("*, docentes(nombres)").order("nombre"),
     supabase.from("curso_horarios").select("*"),
     supabase.from("estudiantes").select("curso_id, abandono, estado_pago").limit(5000),
-    supabase.from("estudiante_cursos").select("curso_id").limit(20000),
+    supabase.from("estudiante_cursos").select("curso_id, estudiantes(abandono, estado_pago)").limit(20000),
   ]);
 
   const ocupados = new Map<string, number>();
@@ -21,7 +22,10 @@ export default async function PaginaCursosSecretaria() {
     if (!e.curso_id || e.abandono || e.estado_pago === "desactivado") continue;
     ocupados.set(e.curso_id, (ocupados.get(e.curso_id) ?? 0) + 1);
   }
-  for (const x of extras ?? []) ocupados.set(x.curso_id, (ocupados.get(x.curso_id) ?? 0) + 1);
+  for (const x of (extras ?? []) as unknown as { curso_id: string; estudiantes: { abandono: boolean; estado_pago: string } | null }[]) {
+    if (!x.estudiantes || x.estudiantes.abandono || x.estudiantes.estado_pago === "desactivado") continue;
+    ocupados.set(x.curso_id, (ocupados.get(x.curso_id) ?? 0) + 1);
+  }
 
   const horariosPor = new Map<string, { dia_semana: number; hora_inicio: string; hora_fin: string }[]>();
   for (const h of horarios ?? []) {
@@ -75,6 +79,21 @@ export default async function PaginaCursosSecretaria() {
                     ? formatearHorario(lista.map((h) => h.dia_semana), lista[0].hora_inicio, lista[0].hora_fin)
                     : "Sin horario definido"}
                 </p>
+                <Ayuda
+                  bloque
+                  titulo="Inscritos / cupos"
+                  texto={
+                    c.cupo_total
+                      ? `${usados} estudiantes inscritos y ${c.cupo_total} lugares en el curso. ${
+                          usados > c.cupo_total
+                            ? `Hay ${usados - c.cupo_total} de más: está en sobrecupo (barra roja). Sube el cupo en Editar o pasa a alguien a otro curso.`
+                            : usados === c.cupo_total
+                              ? "Está completo (barra roja): no entran más estudiantes."
+                              : `Quedan ${c.cupo_total - usados} lugares libres. Verde: hay lugar · Amarillo: casi lleno (80% o más) · Rojo: lleno.`
+                        } El precio es la mensualidad del curso.`
+                      : `${usados} estudiantes inscritos. Este curso no tiene un límite de cupos definido (puedes ponerlo en Editar).`
+                  }
+                >
                 <div>
                   <div className="flex justify-between text-xs font-bold text-gray-500">
                     <span>
@@ -89,13 +108,18 @@ export default async function PaginaCursosSecretaria() {
                     </div>
                   )}
                 </div>
+                </Ayuda>
                 <div className="mt-auto flex gap-2 pt-2">
-                  <Link href={`/secretaria/cursos/${c.id}`} className="flex-1 rounded-xl bg-azul-brillante px-3 py-2 text-center text-sm font-bold text-white shadow-md transition-all hover:-translate-y-0.5 active:scale-95">
-                    Pasar lista
-                  </Link>
-                  <Link href={`/secretaria/cursos/${c.id}/editar`} className="flex-1 rounded-xl bg-sky-50 px-3 py-2 text-center text-sm font-bold text-azul-brillante transition-all hover:bg-sky-100 active:scale-95">
-                    Editar
-                  </Link>
+                  <Ayuda bloque className="flex-1" titulo="Pasar lista" texto="Abre la lista de asistencia de este curso: crea la columna del día y marca quién vino, quién tiene permiso y quién faltó.">
+                    <Link href={`/secretaria/cursos/${c.id}`} className="block rounded-xl bg-azul-brillante px-3 py-2 text-center text-sm font-bold text-white shadow-md transition-all hover:-translate-y-0.5 active:scale-95">
+                      Pasar lista
+                    </Link>
+                  </Ayuda>
+                  <Ayuda bloque className="flex-1" titulo="Editar curso" texto="Cambia el nombre, docente, horario, cupos, precio mensual, aula y lo que ven las familias en la página pública.">
+                    <Link href={`/secretaria/cursos/${c.id}/editar`} className="block rounded-xl bg-sky-50 px-3 py-2 text-center text-sm font-bold text-azul-brillante transition-all hover:bg-sky-100 active:scale-95">
+                      Editar
+                    </Link>
+                  </Ayuda>
                 </div>
               </div>
             </div>

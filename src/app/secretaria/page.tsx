@@ -94,7 +94,7 @@ export default async function PaginaInicioSecretaria() {
     { href: "/secretaria/estudiantes", titulo: "Buscar / cobrar", icono: <IconoUsuarios className="h-7 w-7" />, color: "from-emerald-300 to-teal-500" },
     { href: "/secretaria/docentes/nuevo", titulo: "Registrar docente", icono: <IconoLibro className="h-7 w-7" />, color: "from-violet-400 to-indigo-600" },
     { href: "/secretaria/cursos/nuevo", titulo: "Crear curso", icono: <IconoCalendario className="h-7 w-7" />, color: "from-amber-300 to-orange-500" },
-    { href: "/asistencia", titulo: "Asistencia (tablet)", icono: <IconoTeclado className="h-7 w-7" />, color: "from-rose-400 to-red-500", nuevaPestana: true },
+    { href: "/asistencia?volver=secretaria", titulo: "Asistencia (tablet)", icono: <IconoTeclado className="h-7 w-7" />, color: "from-rose-400 to-red-500" },
   ];
 
   return (
@@ -110,7 +110,6 @@ export default async function PaginaInicioSecretaria() {
           <Link
             key={a.href}
             href={a.href}
-            target={a.nuevaPestana ? "_blank" : undefined}
             className={`entrada tarjeta-elevada flex flex-col items-center gap-2 rounded-2xl bg-gradient-to-br p-4 text-center text-sm font-extrabold text-white shadow-lg ${a.color}`}
             style={{ animationDelay: `${i * 60}ms` }}
           >
@@ -122,12 +121,12 @@ export default async function PaginaInicioSecretaria() {
 
       {/* Lo más importante */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-        <TarjetaKpi indice={0} tema="rojo" etiqueta="Sin acceso" valor={resumen.vencido} detalle="Vencidos: no deben ingresar" icono={<IconoAlerta className="h-6 w-6" />} href="/secretaria/estudiantes?estado=vencido" />
-        <TarjetaKpi indice={1} tema="naranja" etiqueta="Vencen hoy" valor={resumen.vence_hoy} detalle="Cobrar hoy" icono={<IconoReloj className="h-6 w-6" />} href="/secretaria/estudiantes?estado=vence_hoy" />
-        <TarjetaKpi indice={2} tema="amarillo" etiqueta="Por vencer" valor={resumen.por_vencer} detalle="En los próximos 3 días" icono={<IconoCalendario className="h-6 w-6" />} href="/secretaria/estudiantes?estado=por_vencer" />
-        <TarjetaKpi indice={3} tema="verde" etiqueta="Inscritos activos" valor={inscritos} detalle={`${resumen.al_dia} al día · ${totalCursos ?? 0} cursos`} icono={<IconoBirrete className="h-6 w-6" />} href="/secretaria/estudiantes" />
-        <TarjetaKpi indice={4} tema="azul" etiqueta="Docentes hoy" valor={`${presentes}/${(docentes ?? []).length}`} detalle="Marcaron asistencia" icono={<IconoLibro className="h-6 w-6" />} href="/secretaria/docentes" />
-        <TarjetaKpi indice={5} tema="violeta" etiqueta="Solicitudes" valor={pendientes.length} detalle="Pendientes de docentes" icono={<IconoBolsa className="h-6 w-6" />} href="/secretaria/solicitudes" />
+        <TarjetaKpi indice={0} tema="rojo" etiqueta="Sin acceso" ayuda="Estudiantes con la mensualidad VENCIDA. No deben ingresar a clase hasta que paguen. Toca para ver la lista." valor={resumen.vencido} detalle="Vencidos: no deben ingresar" icono={<IconoAlerta className="h-6 w-6" />} href="/secretaria/estudiantes?estado=vencido" />
+        <TarjetaKpi indice={1} tema="naranja" etiqueta="Vencen hoy" ayuda="Estudiantes cuya mensualidad vence hoy. Cóbrala o avísales por WhatsApp antes de que termine el día." valor={resumen.vence_hoy} detalle="Cobrar hoy" icono={<IconoReloj className="h-6 w-6" />} href="/secretaria/estudiantes?estado=vence_hoy" />
+        <TarjetaKpi indice={2} tema="amarillo" etiqueta="Por vencer" ayuda="Estudiantes cuya mensualidad vence en los próximos 3 días. Es el momento de recordárselo." valor={resumen.por_vencer} detalle="En los próximos 3 días" icono={<IconoCalendario className="h-6 w-6" />} href="/secretaria/estudiantes?estado=por_vencer" />
+        <TarjetaKpi indice={3} tema="verde" etiqueta="Inscritos activos" ayuda="Estudiantes que siguen cursando (sin contar a quienes abandonaron). Debajo: cuántos están al día y cuántos cursos hay activos." valor={inscritos} detalle={`${resumen.al_dia} al día · ${totalCursos ?? 0} cursos`} icono={<IconoBirrete className="h-6 w-6" />} href="/secretaria/estudiantes" />
+        <TarjetaKpi indice={4} tema="azul" etiqueta="Docentes hoy" ayuda="Docentes que ya marcaron su asistencia hoy, sobre el total de docentes registrados." valor={`${presentes}/${(docentes ?? []).length}`} detalle="Marcaron asistencia" icono={<IconoLibro className="h-6 w-6" />} href="/secretaria/docentes" />
+        <TarjetaKpi indice={5} tema="violeta" etiqueta="Solicitudes" ayuda="Materiales que pidieron los docentes (marcadores, hojas, etc.) y que aún no se entregan." valor={pendientes.length} detalle="Pendientes de docentes" icono={<IconoBolsa className="h-6 w-6" />} href="/secretaria/solicitudes" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">

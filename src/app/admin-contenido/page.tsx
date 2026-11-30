@@ -163,7 +163,7 @@ export default async function PaginaDirectora() {
         <Seccion
           titulo="Docentes hoy"
           acciones={
-            <Link href="/asistencia" target="_blank" className="inline-flex items-center gap-1.5 rounded-xl bg-azul-brillante/10 px-3 py-1.5 text-sm font-bold text-azul-brillante hover:bg-azul-brillante/20">
+            <Link href="/asistencia?volver=direccion" className="inline-flex items-center gap-1.5 rounded-xl bg-azul-brillante/10 px-3 py-1.5 text-sm font-bold text-azul-brillante hover:bg-azul-brillante/20">
               <IconoTeclado className="h-4 w-4" /> Pantalla de asistencia
             </Link>
           }
