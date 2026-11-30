@@ -92,3 +92,6 @@ create policy "estudiantes_select_docente_adicional" on public.estudiantes
 insert into public.listas_asistencia (curso_id, fecha)
 select distinct curso_id, fecha from public.asistencias
 on conflict (curso_id, fecha) do nothing;
+
+-- Fuerza la recarga del caché de la API
+notify pgrst, 'reload schema';
