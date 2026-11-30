@@ -73,3 +73,14 @@ export function ultimosMeses(hoyISO: string, n: number): string[] {
   const base = hoyISO.slice(0, 7) + "-01";
   return Array.from({ length: n }, (_, i) => claveMes(sumarMeses(base, i - (n - 1))));
 }
+
+/** Hora de una marca de asistencia: con segundos si la marcó el docente con su código. */
+export function horaMarca(hora: string, origen?: string | null): string {
+  return origen === "manual" ? hora.slice(0, 5) : hora.slice(0, 8);
+}
+
+/** Minutos transcurridos del día en La Paz (0 a 1439). */
+export function minutosAhoraBolivia(ahora: Date = new Date()): number {
+  const [h, m] = horaBolivia(ahora).split(":").map(Number);
+  return h * 60 + m;
+}

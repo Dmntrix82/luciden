@@ -4,113 +4,51 @@ import { notFound } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { esEditorActivo } from "@/lib/personal-estado";
-import { contarDiasDeClase, calcularPorcentajeAsistencia } from "@/lib/asistencia-calculo";
-import { formatearFechaHora } from "@/lib/fecha";
-import { TablaAsistenciaCurso, type FilaEstudiante } from "@/components/docente/TablaAsistenciaCurso";
+import { hoyBolivia } from "@/lib/bolivia";
+import { cargarDatosLista } from "@/lib/lista-asistencia";
+import { ListaAsistencia } from "@/components/docente/ListaAsistencia";
+import { TablaNotas } from "@/components/docente/TablaNotas";
 
-export const metadata: Metadata = { title: "Curso — Docente" };
+export const metadata: Metadata = { title: "Lista de asistencia — Docente" };
 
-export default async function PaginaCursoDocente({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ fecha?: string }>;
-}) {
+export default async function PaginaCursoDocente({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { fecha: fechaParam } = await searchParams;
-  const fecha = fechaParam || new Date().toISOString().slice(0, 10);
-
   const usuario = await obtenerUsuarioActual();
   const supabase = await crearClienteServidor();
 
-  const { data: docente } = await supabase
-    .from("docentes")
-    .select("*")
-    .eq("perfil_id", usuario?.id ?? "")
-    .single();
-
+  const { data: docente } = await supabase.from("docentes").select("*").eq("perfil_id", usuario?.id ?? "").single();
   const { data: curso } = await supabase.from("cursos").select("*").eq("id", id).single();
-
   if (!docente || !curso || curso.docente_id !== docente.id) notFound();
 
   const puedeEditar = esEditorActivo(docente.fecha_final);
+  const [datos, { data: calificaciones }] = await Promise.all([
+    cargarDatosLista(id),
+    supabase.from("calificaciones").select("*").eq("curso_id", id),
+  ]);
 
-  const [{ data: horarios }, { data: estudiantes }, { data: asistencias }, { data: calificaciones }] =
-    await Promise.all([
-      supabase.from("curso_horarios").select("*").eq("curso_id", id),
-      supabase.from("estudiantes").select("*").eq("curso_id", id).order("apellido_paterno"),
-      supabase.from("asistencias").select("*").eq("curso_id", id),
-      supabase.from("calificaciones").select("*").eq("curso_id", id),
-    ]);
-
-  const diasSemana = (horarios ?? []).map((h) => h.dia_semana);
-  const diasTranscurridos = curso.fecha_inicio_clases
-    ? contarDiasDeClase(curso.fecha_inicio_clases, fecha, diasSemana)
-    : 0;
-
-  const filas: FilaEstudiante[] = (estudiantes ?? []).map((est) => {
-    const propias = (asistencias ?? []).filter((a) => a.estudiante_id === est.id);
-    const deHoy = propias.find((a) => a.fecha === fecha);
-    const calificacion = (calificaciones ?? []).find((c) => c.estudiante_id === est.id);
+  const notas = datos.estudiantes.map((e) => {
+    const c = (calificaciones ?? []).find((x) => x.estudiante_id === e.id);
     return {
-      id: est.id,
-      nombreCompleto: `${est.apellido_paterno} ${est.apellido_materno}, ${est.nombres}`,
-      estadoHoy: deHoy?.estado ?? "",
-      porcentaje: calcularPorcentajeAsistencia(propias, diasTranscurridos),
-      notaFinal: calificacion?.nota_final ?? null,
-      estadoCalificacion: calificacion?.estado ?? "en_curso",
+      id: e.id,
+      nombreCompleto: `${e.apellidos}, ${e.nombres}`,
+      notaFinal: c?.nota_final ?? null,
+      estadoCalificacion: c?.estado ?? ("en_curso" as const),
     };
   });
 
-  const fechaLegible = formatearFechaHora(fecha + "T00:00:00").split(" a las")[0];
-
-  const fechaAnterior = new Date(fecha + "T00:00:00");
-  fechaAnterior.setDate(fechaAnterior.getDate() - 1);
-  const fechaSiguiente = new Date(fecha + "T00:00:00");
-  fechaSiguiente.setDate(fechaSiguiente.getDate() + 1);
-  const hoy = new Date().toISOString().slice(0, 10);
-
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-xl font-semibold text-azul-oscuro">{curso.nombre}</h1>
-        {!puedeEditar && (
-          <p className="mt-1 text-sm text-yellow-700">
-            Tu contrato venció: puedes ver esta lista pero no modificarla.
-          </p>
-        )}
+        <Link href="/docente" className="text-sm font-bold text-azul-brillante hover:underline">
+          ← Mis cursos
+        </Link>
+        <h1 className="mt-1 text-2xl font-extrabold text-azul-oscuro">{curso.nombre}</h1>
+        <p className="text-sm text-gray-500">Lista de asistencia · {datos.estudiantes.length} estudiantes</p>
+        {!puedeEditar && <p className="mt-1 text-sm font-semibold text-amber-700">Tu contrato venció: puedes ver las listas pero no modificarlas.</p>}
       </div>
 
-      <div className="flex items-center justify-between text-sm">
-        <Link
-          href={`/docente/cursos/${id}?fecha=${fechaAnterior.toISOString().slice(0, 10)}`}
-          className="text-azul-medio hover:underline"
-        >
-          ← Día anterior
-        </Link>
-        {fecha !== hoy && (
-          <Link href={`/docente/cursos/${id}`} className="text-azul-medio hover:underline">
-            Volver a hoy
-          </Link>
-        )}
-        <Link
-          href={`/docente/cursos/${id}?fecha=${fechaSiguiente.toISOString().slice(0, 10)}`}
-          className="text-azul-medio hover:underline"
-        >
-          Día siguiente →
-        </Link>
-      </div>
-
-      <TablaAsistenciaCurso
-        cursoId={id}
-        fecha={fecha}
-        fechaLegible={fechaLegible}
-        filasIniciales={filas}
-        puedeEditarAsistencia={puedeEditar}
-        mostrarCalificaciones
-        puedeEditarCalificaciones={puedeEditar}
-      />
+      <ListaAsistencia cursoId={id} datos={datos} hoy={hoyBolivia()} puedeEditar={puedeEditar} />
+      <TablaNotas cursoId={id} filasIniciales={notas} puedeEditar={puedeEditar} />
     </div>
   );
 }

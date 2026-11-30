@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import { hoyBolivia } from "@/lib/bolivia";
+import { horaMarca, hoyBolivia, minutosAhoraBolivia } from "@/lib/bolivia";
+import { BotonAsistenciaManual } from "@/components/panel/BotonAsistenciaManual";
 import { obtenerIndicadores } from "@/lib/indicadores";
 import { BarraPorcentaje, Seccion, TituloPagina } from "@/components/panel/Piezas";
 import { EditorCodigo, EditorSueldo } from "@/components/panel/EditoresDocente";
@@ -12,9 +13,10 @@ export const metadata: Metadata = { title: "Docentes — Dirección" };
 export default async function PaginaDocentesDirectora() {
   const supabase = await crearClienteServidor();
   const hoy = hoyBolivia();
+  const minutosAhora = minutosAhoraBolivia();
   const [{ data: docentes }, { data: marcas }, ind] = await Promise.all([
     supabase.from("docentes").select("id, nombres, celular, codigo_asistencia, fecha_final").order("nombres"),
-    supabase.from("asistencia_docentes").select("docente_id, hora_llegada, hora_salida").eq("fecha", hoy),
+    supabase.from("asistencia_docentes").select("docente_id, hora_llegada, hora_salida, origen").eq("fecha", hoy),
     obtenerIndicadores(),
   ]);
 
@@ -58,9 +60,12 @@ export default async function PaginaDocentesDirectora() {
                     }`}
                   >
                     {m
-                      ? `Entrada ${m.hora_llegada.slice(0, 5)}${m.hora_salida ? ` · Salida ${m.hora_salida.slice(0, 5)}` : ""}`
+                      ? `Entrada ${horaMarca(m.hora_llegada, m.origen)}${m.hora_salida ? ` · Salida ${horaMarca(m.hora_salida, m.origen)}` : ""}${m.origen === "manual" ? " · cuaderno" : ""}`
                       : "Hoy aún no marcó"}
                   </p>
+                  <div className="mt-2">
+                    <BotonAsistenciaManual docenteId={d.id} nombre={d.nombres} hoy={hoy} minutosAhora={minutosAhora} yaMarcado={!!m} />
+                  </div>
                 </div>
                 <div>
                   <p className="mb-1 text-xs font-bold uppercase text-gray-400">Código de asistencia</p>

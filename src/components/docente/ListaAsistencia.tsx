@@ -1,0 +1,608 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  crearListaAsistencia,
+  eliminarListaAsistencia,
+  guardarMarca,
+  marcarTodosPresentes,
+  type EstadoMarca,
+} from "@/lib/actions/lista-asistencia";
+import { CalendarioFecha } from "@/components/panel/CalendarioFecha";
+import { ModalConfirmacion } from "@/components/ui/ModalConfirmacion";
+import type { DatosLista } from "@/lib/lista-asistencia";
+import type { EstadoAsistencia } from "@/types/database";
+
+type Marcas = Record<string, EstadoAsistencia>;
+type Guardado = "ok" | "guardando" | "error";
+type Filtro = "todos" | "optimo" | "regular" | "preocupante";
+
+/* ---------- Reglas ---------- */
+
+/** Toque 1 → asistió, 2 → permiso, 3 → falta, 4 → vacía otra vez. */
+function siguiente(actual: EstadoAsistencia | undefined): EstadoMarca | null {
+  if (!actual) return "presente";
+  if (actual === "presente" || actual === "atrasado") return "permiso";
+  if (actual === "permiso") return "falta";
+  return null;
+}
+
+const ESTILO_CELDA: Record<EstadoAsistencia, { letra: string; clase: string; nombre: string }> = {
+  presente: { letra: "P", clase: "bg-emerald-500 text-white shadow-emerald-500/40", nombre: "Asistió" },
+  atrasado: { letra: "R", clase: "bg-amber-400 text-azul-oscuro shadow-amber-400/40", nombre: "Retraso" },
+  permiso: { letra: "L", clase: "bg-sky-500 text-white shadow-sky-500/40", nombre: "Permiso" },
+  falta: { letra: "F", clase: "bg-rose-500 text-white shadow-rose-500/40", nombre: "Falta" },
+};
+
+/** Los permisos no bajan el porcentaje; las casillas vacías no cuentan. */
+function porcentaje(estudianteId: string, listas: string[], marcas: Marcas): { pct: number | null; p: number; l: number; f: number } {
+  let p = 0;
+  let l = 0;
+  let f = 0;
+  for (const fecha of listas) {
+    const e = marcas[`${estudianteId}|${fecha}`];
+    if (e === "presente" || e === "atrasado") p++;
+    else if (e === "permiso") l++;
+    else if (e === "falta") f++;
+  }
+  const base = p + l + f;
+  return { pct: base === 0 ? null : Math.round(((p + l) / base) * 100), p, l, f };
+}
+
+function nivel(pct: number | null): { clave: Exclude<Filtro, "todos"> | "sin"; etiqueta: string; clase: string } {
+  if (pct === null) return { clave: "sin", etiqueta: "Sin datos", clase: "bg-gray-100 text-gray-500" };
+  if (pct >= 80) return { clave: "optimo", etiqueta: "Óptimo", clase: "bg-emerald-100 text-emerald-700" };
+  if (pct >= 60) return { clave: "regular", etiqueta: "Regular", clase: "bg-amber-100 text-amber-800" };
+  return { clave: "preocupante", etiqueta: "Preocupante", clase: "bg-rose-100 text-rose-700" };
+}
+
+function partesFecha(iso: string) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const f = new Date(Date.UTC(a, m - 1, d));
+  return {
+    dia: new Intl.DateTimeFormat("es-BO", { timeZone: "UTC", weekday: "short" }).format(f).replace(".", ""),
+    corta: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`,
+    larga: new Intl.DateTimeFormat("es-BO", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(f),
+    anio: a,
+  };
+}
+
+/* ---------- Componente ---------- */
+
+export function ListaAsistencia({
+  cursoId,
+  datos,
+  hoy,
+  puedeEditar,
+}: {
+  cursoId: string;
+  datos: DatosLista;
+  hoy: string;
+  puedeEditar: boolean;
+}) {
+  const { estudiantes } = datos;
+  const [listas, setListas] = useState(datos.listas);
+  const [marcas, setMarcas] = useState<Marcas>(datos.marcas);
+  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [guardado, setGuardado] = useState<Guardado>("ok");
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [recien, setRecien] = useState<string | null>(null);
+  const [verCalendario, setVerCalendario] = useState(false);
+  const [fechaElegida, setFechaElegida] = useState(hoy);
+  const [borrando, setBorrando] = useState<string | null>(null);
+  const [ayuda, setAyuda] = useState(false);
+  const [tocada, setTocada] = useState<string | null>(null);
+
+  const contenedor = useRef<HTMLDivElement>(null);
+  const pendientes = useRef(new Map<string, { estudianteId: string; fecha: string; estado: EstadoMarca | null }>());
+  const temporizadores = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const enVuelo = useRef(0);
+  const enviarRef = useRef<(clave: string, intento?: number) => Promise<void>>(undefined);
+
+  /* ----- Guardado automático ----- */
+
+  const actualizarEstadoGuardado = useCallback(() => {
+    if (pendientes.current.size === 0 && enVuelo.current === 0) setGuardado((g) => (g === "error" ? g : "ok"));
+  }, []);
+
+  const enviar = useCallback(
+    async (clave: string, intento = 0) => {
+      const p = pendientes.current.get(clave);
+      if (!p) return;
+      enVuelo.current++;
+      try {
+        const r = await guardarMarca(cursoId, p.estudianteId, p.fecha, p.estado);
+        if (r.error) {
+          // Error "lógico" (permiso, fecha…): no sirve reintentar
+          pendientes.current.delete(clave);
+          setAviso(r.error);
+          setGuardado("error");
+        } else if (pendientes.current.get(clave) === p) {
+          pendientes.current.delete(clave);
+          setAviso(null);
+          setGuardado(pendientes.current.size === 0 ? "ok" : "guardando");
+        }
+      } catch {
+        // Sin internet: se conserva el cambio y se reintenta solo
+        setGuardado("error");
+        setAviso("Sin conexión. Tus cambios están a salvo en esta pantalla y se guardarán solos al volver el internet.");
+        const espera = Math.min(3000 * (intento + 1), 15000);
+        temporizadores.current.set(
+          clave,
+          setTimeout(() => void enviarRef.current?.(clave, intento + 1), espera)
+        );
+      } finally {
+        enVuelo.current--;
+        actualizarEstadoGuardado();
+      }
+    },
+    [cursoId, actualizarEstadoGuardado]
+  );
+
+  useEffect(() => {
+    enviarRef.current = enviar;
+  }, [enviar]);
+
+  const programar = useCallback(
+    (estudianteId: string, fecha: string, estado: EstadoMarca | null) => {
+      const clave = `${estudianteId}|${fecha}`;
+      pendientes.current.set(clave, { estudianteId, fecha, estado });
+      const previo = temporizadores.current.get(clave);
+      if (previo) clearTimeout(previo);
+      setGuardado("guardando");
+      temporizadores.current.set(
+        clave,
+        setTimeout(() => enviar(clave), 450)
+      );
+    },
+    [enviar]
+  );
+
+  /** Envía ya todo lo pendiente (al salir de la pantalla, al volver el internet o antes de acciones en bloque). */
+  const vaciarPendientes = useCallback(async () => {
+    const claves = Array.from(pendientes.current.keys());
+    for (const c of claves) {
+      const t = temporizadores.current.get(c);
+      if (t) clearTimeout(t);
+    }
+    await Promise.all(claves.map((c) => enviar(c)));
+  }, [enviar]);
+
+  useEffect(() => {
+    const alOcultar = () => {
+      if (document.visibilityState === "hidden") void vaciarPendientes();
+    };
+    const alVolverInternet = () => void vaciarPendientes();
+    const alSalir = (e: BeforeUnloadEvent) => {
+      if (pendientes.current.size > 0) {
+        void vaciarPendientes();
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    document.addEventListener("visibilitychange", alOcultar);
+    window.addEventListener("pagehide", alOcultar);
+    window.addEventListener("online", alVolverInternet);
+    window.addEventListener("beforeunload", alSalir);
+    const temporizadoresActuales = temporizadores.current;
+    return () => {
+      document.removeEventListener("visibilitychange", alOcultar);
+      window.removeEventListener("pagehide", alOcultar);
+      window.removeEventListener("online", alVolverInternet);
+      window.removeEventListener("beforeunload", alSalir);
+      void vaciarPendientes();
+      temporizadoresActuales.forEach((t) => clearTimeout(t));
+    };
+  }, [vaciarPendientes]);
+
+  /* ----- Acciones ----- */
+
+  function irAColumna(fecha: string) {
+    requestAnimationFrame(() => {
+      const el = contenedor.current?.querySelector<HTMLElement>(`[data-fecha="${fecha}"]`);
+      el?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+    });
+    setRecien(fecha);
+    setTimeout(() => setRecien((r) => (r === fecha ? null : r)), 2200);
+  }
+
+  async function crearLista(fecha: string) {
+    if (!puedeEditar) return;
+    if (listas.includes(fecha)) {
+      irAColumna(fecha);
+      return;
+    }
+    setListas((l) => [...l, fecha].sort().reverse());
+    irAColumna(fecha);
+    setGuardado("guardando");
+    try {
+      const r = await crearListaAsistencia(cursoId, fecha);
+      if (r.error) {
+        setListas((l) => l.filter((x) => x !== fecha));
+        setAviso(r.error);
+        setGuardado("error");
+      } else {
+        setAviso(null);
+        actualizarEstadoGuardado();
+        setGuardado(pendientes.current.size === 0 ? "ok" : "guardando");
+      }
+    } catch {
+      setListas((l) => l.filter((x) => x !== fecha));
+      setAviso("No se pudo crear la lista: sin conexión. Inténtalo de nuevo cuando vuelva el internet.");
+      setGuardado("error");
+    }
+  }
+
+  function tocarCelda(estudianteId: string, fecha: string) {
+    if (!puedeEditar) return;
+    const clave = `${estudianteId}|${fecha}`;
+    setTocada(clave);
+    const nuevo = siguiente(marcas[clave]);
+    setMarcas((m) => {
+      const copia = { ...m };
+      if (nuevo) copia[clave] = nuevo;
+      else delete copia[clave];
+      return copia;
+    });
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(8);
+    programar(estudianteId, fecha, nuevo);
+  }
+
+  async function todosPresentes(fecha: string) {
+    if (!puedeEditar) return;
+    await vaciarPendientes();
+    setGuardado("guardando");
+    // Optimista: se llenan las casillas vacías
+    setMarcas((m) => {
+      const copia = { ...m };
+      for (const e of estudiantes) if (!copia[`${e.id}|${fecha}`]) copia[`${e.id}|${fecha}`] = "presente";
+      return copia;
+    });
+    try {
+      const r = await marcarTodosPresentes(cursoId, fecha);
+      if (r.error) {
+        setMarcas((m) => {
+          const copia = { ...m };
+          // Se deshace solo lo que se había marcado de golpe
+          for (const e of estudiantes) {
+            const k = `${e.id}|${fecha}`;
+            if (copia[k] === "presente" && !(datos.marcas[k] === "presente")) delete copia[k];
+          }
+          return copia;
+        });
+        setAviso(r.error);
+        setGuardado("error");
+      } else {
+        setAviso(null);
+        setGuardado("ok");
+      }
+    } catch {
+      setAviso("No se pudo marcar a todos: sin conexión. Revisa tu internet y vuelve a intentar.");
+      setGuardado("error");
+    }
+  }
+
+  async function borrarLista(fecha: string) {
+    setBorrando(null);
+    setListas((l) => l.filter((x) => x !== fecha));
+    try {
+      const r = await eliminarListaAsistencia(cursoId, fecha);
+      if (r.error) {
+        setListas((l) => [...l, fecha].sort().reverse());
+        setAviso(r.error);
+        setGuardado("error");
+      }
+    } catch {
+      setListas((l) => [...l, fecha].sort().reverse());
+      setAviso("No se pudo borrar la lista: sin conexión.");
+      setGuardado("error");
+    }
+  }
+
+  /* ----- Datos derivados ----- */
+
+  const filas = useMemo(
+    () =>
+      estudiantes.map((e) => {
+        const r = porcentaje(e.id, listas, marcas);
+        return { ...e, ...r, nivel: nivel(r.pct) };
+      }),
+    [estudiantes, listas, marcas]
+  );
+
+  const conteo = useMemo(() => {
+    const c = { optimo: 0, regular: 0, preocupante: 0 };
+    let suma = 0;
+    let n = 0;
+    for (const f of filas) {
+      if (f.nivel.clave !== "sin") c[f.nivel.clave]++;
+      if (f.pct !== null) {
+        suma += f.pct;
+        n++;
+      }
+    }
+    return { ...c, promedio: n ? Math.round(suma / n) : null };
+  }, [filas]);
+
+  const visibles = filtro === "todos" ? filas : filas.filter((f) => f.nivel.clave === filtro);
+
+  const resumenColumna = (fecha: string) => {
+    let presentes = 0;
+    let marcadas = 0;
+    for (const e of estudiantes) {
+      const m = marcas[`${e.id}|${fecha}`];
+      if (m) marcadas++;
+      if (m === "presente" || m === "atrasado") presentes++;
+    }
+    return { presentes, marcadas };
+  };
+
+  const hayLista = listas.includes(hoy);
+  const promedio = nivel(conteo.promedio);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* ===== Barra de acciones ===== */}
+      <div className="flex flex-wrap items-center gap-2">
+        {puedeEditar && (
+          <>
+            <button
+              type="button"
+              onClick={() => crearLista(hoy)}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-3.5 text-base font-extrabold text-white shadow-lg shadow-emerald-500/30 transition-all active:scale-[0.97] sm:flex-none"
+            >
+              {hayLista ? "📍 Ir a la lista de hoy" : "➕ Pasar lista de hoy"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFechaElegida(hoy);
+                setVerCalendario(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-white px-4 py-3.5 text-sm font-extrabold text-azul-brillante shadow ring-1 ring-sky-100 transition-all active:scale-95"
+            >
+              📅 Otra fecha
+            </button>
+          </>
+        )}
+        <span
+          className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-extrabold ${
+            guardado === "ok"
+              ? "bg-emerald-100 text-emerald-700"
+              : guardado === "guardando"
+                ? "bg-amber-100 text-amber-800"
+                : "bg-rose-100 text-rose-700"
+          }`}
+          role="status"
+        >
+          {guardado === "guardando" && <span className="h-3 w-3 animate-spin rounded-full border-2 border-amber-300 border-t-amber-700" />}
+          {guardado === "ok" ? "✓ Todo guardado" : guardado === "guardando" ? "Guardando…" : "⚠ Sin guardar"}
+        </span>
+      </div>
+
+      {aviso && (
+        <div className="entrada flex items-start justify-between gap-3 rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 ring-1 ring-rose-200" role="alert">
+          <span>{aviso}</span>
+          <button type="button" onClick={() => setAviso(null)} className="shrink-0 text-rose-400" aria-label="Cerrar aviso">
+            ✕
+          </button>
+        </div>
+      )}
+
+      {!puedeEditar && (
+        <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 ring-1 ring-amber-200">
+          Solo lectura: no puedes modificar estas listas.
+        </p>
+      )}
+
+      {/* ===== Resumen del curso ===== */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {(
+          [
+            { clave: "todos", titulo: "Promedio del curso", valor: conteo.promedio === null ? "—" : `${conteo.promedio}%`, sub: promedio.etiqueta, clase: promedio.clase },
+            { clave: "optimo", titulo: "Óptimos", valor: conteo.optimo, sub: "80% o más", clase: "bg-emerald-100 text-emerald-700" },
+            { clave: "regular", titulo: "Regulares", valor: conteo.regular, sub: "60% a 79%", clase: "bg-amber-100 text-amber-800" },
+            { clave: "preocupante", titulo: "Preocupantes", valor: conteo.preocupante, sub: "menos de 60%", clase: "bg-rose-100 text-rose-700" },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.clave}
+            type="button"
+            onClick={() => setFiltro((f) => (f === t.clave || t.clave === "todos" ? "todos" : t.clave))}
+            className={`rounded-2xl p-3 text-left transition-all active:scale-95 ${t.clase} ${
+              filtro === t.clave && t.clave !== "todos" ? "ring-4 ring-azul-brillante/40" : "ring-1 ring-black/5"
+            }`}
+          >
+            <p className="text-[11px] font-extrabold uppercase tracking-wide opacity-70">{t.titulo}</p>
+            <p className="text-2xl font-extrabold leading-tight">{t.valor}</p>
+            <p className="text-[11px] font-semibold opacity-80">{t.sub}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
+        <button type="button" onClick={() => setAyuda((a) => !a)} className="font-bold text-azul-brillante">
+          ℹ️ {ayuda ? "Ocultar ayuda" : "¿Cómo se marca?"}
+        </button>
+        {filtro !== "todos" && (
+          <button type="button" onClick={() => setFiltro("todos")} className="font-bold text-azul-brillante">
+            Quitar filtro ({visibles.length})
+          </button>
+        )}
+      </div>
+
+      {ayuda && (
+        <div className="entrada rounded-2xl bg-sky-50 p-4 text-sm text-azul-oscuro ring-1 ring-sky-100">
+          <p className="mb-2 font-extrabold">Toca una casilla para cambiarla:</p>
+          <div className="flex flex-wrap items-center gap-2 font-bold">
+            <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-dashed border-gray-300 text-gray-300">–</span>→
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-emerald-500 text-white">P</span>→
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-sky-500 text-white">L</span>→
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-rose-500 text-white">F</span>→
+            <span className="grid h-8 w-8 place-items-center rounded-full border-2 border-dashed border-gray-300 text-gray-300">–</span>
+          </div>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] font-medium">
+            <li>
+              <b>P</b> asistió · <b>L</b> permiso · <b>F</b> falta · vacío = sin marcar.
+            </li>
+            <li>El botón <b>Todos ✓</b> de una columna marca a todos como asistieron; luego cambia solo a quienes faltaron.</li>
+            <li>
+              <b>Todo se guarda solo</b> en cuanto tocas: no hay botón de guardar.
+            </li>
+            <li>Los permisos no bajan el porcentaje. Óptimo ≥ 80% · Regular 60–79% · Preocupante &lt; 60%.</li>
+          </ul>
+        </div>
+      )}
+
+      {/* ===== Tabla ===== */}
+      <div ref={contenedor} className="relative max-h-[70dvh] overflow-auto rounded-3xl bg-white shadow-lg shadow-azul-medio/10 ring-1 ring-sky-100">
+        <table className="w-max min-w-full border-separate border-spacing-0 text-left">
+          <thead>
+            <tr>
+              <th className="sticky left-0 top-0 z-30 w-[9.75rem] min-w-[9.75rem] border-b border-r border-sky-100 bg-sky-50 px-3 py-3 text-xs font-extrabold uppercase tracking-wide text-azul-oscuro sm:w-60 sm:min-w-[15rem]">
+                Estudiantes <span className="text-gray-400">({visibles.length})</span>
+              </th>
+              {listas.map((f) => {
+                const info = partesFecha(f);
+                const { presentes, marcadas } = resumenColumna(f);
+                const esHoy = f === hoy;
+                return (
+                  <th
+                    key={f}
+                    data-fecha={f}
+                    className={`sticky top-0 z-20 min-w-[4.75rem] scroll-ml-[9.75rem] border-b border-sky-100 px-1 py-2 align-top sm:scroll-ml-60 ${
+                      esHoy ? "bg-amber-50" : "bg-white"
+                    } ${recien === f ? "columna-nueva" : ""}`}
+                  >
+                    <div className="flex flex-col items-center gap-0.5" title={info.larga}>
+                      <span className="text-[10px] font-extrabold uppercase text-gray-400">{info.dia}</span>
+                      <span className="text-sm font-extrabold text-azul-oscuro">{info.corta}</span>
+                      {info.anio !== Number(hoy.slice(0, 4)) && <span className="text-[9px] font-bold text-gray-400">{info.anio}</span>}
+                      {esHoy && <span className="rounded-full bg-amber-300 px-1.5 text-[9px] font-extrabold text-azul-oscuro">HOY</span>}
+                      <span className="text-[10px] font-bold text-gray-500">
+                        ✓ {presentes}/{estudiantes.length}
+                      </span>
+                      {puedeEditar && (
+                        <button
+                          type="button"
+                          onClick={() => todosPresentes(f)}
+                          className="mt-0.5 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-extrabold text-emerald-700 transition-all active:scale-90"
+                        >
+                          Todos ✓
+                        </button>
+                      )}
+                      {puedeEditar && marcadas === 0 && (
+                        <button type="button" onClick={() => setBorrando(f)} className="text-[10px] font-bold text-gray-300 hover:text-rose-500" aria-label={`Borrar la lista del ${info.corta}`}>
+                          🗑
+                        </button>
+                      )}
+                    </div>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {visibles.map((e) => (
+              <tr key={e.id} className="group">
+                <th
+                  scope="row"
+                  className="sticky left-0 z-10 w-[9.75rem] min-w-[9.75rem] border-b border-r border-sky-50 bg-white px-3 py-2 text-left font-normal group-odd:bg-slate-50 sm:w-60 sm:min-w-[15rem]"
+                >
+                  <p className="line-clamp-1 text-[13px] font-extrabold leading-tight text-azul-oscuro">{e.apellidos}</p>
+                  <p className="line-clamp-1 text-xs leading-tight text-gray-600">{e.nombres}</p>
+                  <p className="mt-1 flex items-center gap-1">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${e.nivel.clase}`}>
+                      {e.pct === null ? "—" : `${e.pct}%`}
+                    </span>
+                    <span className="hidden text-[10px] font-semibold text-gray-400 sm:inline">
+                      {e.pct === null ? "" : `${e.nivel.etiqueta} · P${e.p} L${e.l} F${e.f}`}
+                    </span>
+                  </p>
+                </th>
+                {listas.map((f) => {
+                  const clave = `${e.id}|${f}`;
+                  const estado = marcas[clave];
+                  const est = estado ? ESTILO_CELDA[estado] : null;
+                  return (
+                    <td key={f} className={`border-b border-sky-50 px-1 py-1.5 text-center group-odd:bg-slate-50 ${f === hoy ? "bg-amber-50/60 group-odd:bg-amber-50/80" : ""} ${recien === f ? "columna-nueva" : ""}`}>
+                      <button
+                        key={`${clave}-${estado ?? "v"}`}
+                        type="button"
+                        disabled={!puedeEditar}
+                        onClick={() => tocarCelda(e.id, f)}
+                        aria-label={`${e.apellidos} ${e.nombres}, ${partesFecha(f).corta}: ${est ? est.nombre : "sin marcar"}`}
+                        className={`${tocada === clave ? "celda-pop" : ""} mx-auto grid h-11 w-11 touch-manipulation select-none place-items-center rounded-full text-base font-extrabold transition-transform active:scale-90 disabled:cursor-default ${
+                          est ? `${est.clase} shadow-md` : "border-2 border-dashed border-gray-300 bg-white text-gray-300"
+                        }`}
+                      >
+                        {est ? est.letra : "–"}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {visibles.length === 0 && (
+              <tr>
+                <td colSpan={listas.length + 1} className="px-4 py-10 text-center text-gray-500">
+                  {estudiantes.length === 0 ? "No hay estudiantes inscritos en este curso." : "Ningún estudiante en este grupo."}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+
+        {listas.length === 0 && estudiantes.length > 0 && (
+          <div className="border-t border-sky-50 px-4 py-6 text-center">
+            <p className="text-lg font-extrabold text-azul-oscuro">Aún no hay listas de asistencia</p>
+            <p className="text-sm text-gray-500">
+              {puedeEditar ? "Toca «Pasar lista de hoy» para crear la primera columna." : "Todavía no se pasó lista en este curso."}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* ===== Calendario para otra fecha ===== */}
+      {verCalendario &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[90] flex items-center justify-center bg-azul-oscuro/60 p-4 backdrop-blur-sm" onClick={() => setVerCalendario(false)}>
+            <div className="popup-entrar w-full max-w-sm rounded-3xl bg-white p-4 shadow-2xl" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+              <p className="mb-3 text-center text-base font-extrabold text-azul-oscuro">¿De qué día es la lista?</p>
+              <div className="flex justify-center">
+                <CalendarioFecha valor={fechaElegida} hoy={hoy} onCambio={setFechaElegida} />
+              </div>
+              <p className="mt-3 text-center text-sm font-bold capitalize text-gray-600">{partesFecha(fechaElegida).larga}</p>
+              <div className="mt-3 flex gap-2">
+                <button type="button" onClick={() => setVerCalendario(false)} className="rounded-xl px-4 py-3 text-sm font-bold text-gray-500">
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVerCalendario(false);
+                    void crearLista(fechaElegida);
+                  }}
+                  className="flex-1 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-base font-extrabold text-white shadow-lg shadow-emerald-500/30 active:scale-[0.98]"
+                >
+                  {listas.includes(fechaElegida) ? "Ir a esa lista" : "Crear lista"}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      <ModalConfirmacion
+        abierto={!!borrando}
+        titulo="Borrar lista"
+        mensaje={borrando ? `¿Borrar la lista del ${partesFecha(borrando).corta}? Está en blanco, así que no se pierde ninguna asistencia.` : ""}
+        textoConfirmar="Sí, borrar"
+        onConfirmar={() => borrando && void borrarLista(borrando)}
+        onCancelar={() => setBorrando(null)}
+      />
+    </div>
+  );
+}

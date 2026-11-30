@@ -7,24 +7,30 @@ const TINTA = "#0b1f5c";
 /**
  * Oso polar animado hecho solo con SVG + CSS (ver globals.css, sección "Oso polar").
  * No descarga imágenes ni librerías: pesa unos 3 KB y funciona igual con internet lento.
- * `mirar` (0 a 1) indica cuánto texto lleva el correo: el oso sigue la escritura con la mirada.
+ * `mirada` es hacia dónde mira (en unidades del dibujo): el formulario la calcula a partir de
+ * la posición real del campo donde se escribe, así el oso siempre mira ahí.
  */
+export interface Mirada {
+  x: number;
+  y: number;
+  inclina: number;
+}
+
 export function OsoPolar({
   estado,
-  mirar = 0.5,
+  mirada = { x: 0, y: 0, inclina: 0 },
   className = "",
   style,
 }: {
   estado: EstadoOso;
-  mirar?: number;
+  mirada?: Mirada;
   className?: string;
   style?: CSSProperties;
 }) {
-  const sigue = estado === "email";
   const estilo = {
-    "--mx": `${sigue ? (mirar - 0.5) * 14 : 0}px`,
-    "--my": sigue ? "4px" : "0px",
-    "--inclina": `${sigue ? (mirar - 0.5) * 9 : 0}deg`,
+    "--mx": `${mirada.x.toFixed(2)}px`,
+    "--my": `${mirada.y.toFixed(2)}px`,
+    "--inclina": `${mirada.inclina.toFixed(2)}deg`,
   } as CSSProperties;
 
   const trazo = { stroke: TINTA, strokeWidth: 3, strokeLinecap: "round", strokeLinejoin: "round" } as const;

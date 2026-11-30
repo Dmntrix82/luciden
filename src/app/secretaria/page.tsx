@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { obtenerCobranza, apellidosNombres, type FilaCobranza } from "@/lib/panel-datos";
-import { fechaCorta, fechaLarga, hoyBolivia } from "@/lib/bolivia";
+import { fechaCorta, fechaLarga, hoyBolivia, minutosAhoraBolivia } from "@/lib/bolivia";
 import { BotonesWhatsApp, InsigniaCobro, Seccion, TarjetaKpi } from "@/components/panel/Piezas";
-import { BotonAsistenciaDocente } from "@/components/admin/BotonAsistenciaDocente";
+import { BotonAsistenciaManual } from "@/components/panel/BotonAsistenciaManual";
 import {
   IconoAlerta,
   IconoBirrete,
@@ -56,6 +56,7 @@ function FilaUrgente({ f }: { f: FilaCobranza }) {
 export default async function PaginaInicioSecretaria() {
   const supabase = await crearClienteServidor();
   const hoy = hoyBolivia();
+  const minutosAhora = minutosAhoraBolivia();
 
   const [{ filas, resumen }, { data: docentes }, { data: marcas }, { data: solicitudes }, { count: totalCursos }] =
     await Promise.all([
@@ -178,7 +179,7 @@ export default async function PaginaInicioSecretaria() {
                 {sinMarcar.map((d) => (
                   <li key={d.id} className="flex items-center justify-between gap-2 py-2.5">
                     <span className="text-sm font-semibold text-azul-oscuro">{d.nombres}</span>
-                    <BotonAsistenciaDocente docenteId={d.id} yaMarcado={false} />
+                    <BotonAsistenciaManual docenteId={d.id} nombre={d.nombres} hoy={hoy} minutosAhora={minutosAhora} />
                   </li>
                 ))}
               </ul>

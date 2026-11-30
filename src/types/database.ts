@@ -8,7 +8,7 @@ export type TipoContenido = "texto" | "imagen" | "tipografia" | "color";
 
 export type AccionHistorial = "creó" | "modificó" | "eliminó";
 
-export type EstadoAsistencia = "presente" | "atrasado" | "falta";
+export type EstadoAsistencia = "presente" | "atrasado" | "falta" | "permiso";
 
 export type EstadoCalificacion = "en_curso" | "aprobado" | "reprobado";
 
@@ -46,6 +46,14 @@ export type Estudiante = {
   created_at: string;
   updated_at: string;
   created_by: string | null;
+};
+
+export type ListaAsistencia = {
+  id: string;
+  curso_id: string;
+  fecha: string;
+  creada_por: string | null;
+  created_at: string;
 };
 
 export type IntentoLogin = {
@@ -218,6 +226,8 @@ export type AsistenciaDocente = {
   fecha: string;
   hora_llegada: string;
   hora_salida: string | null;
+  /** 'codigo' = marcó el docente (hora exacta con segundos); 'manual' = lo anotó el personal. */
+  origen: "codigo" | "manual";
   registrado_por: string | null;
   created_at: string;
 };
@@ -307,6 +317,11 @@ export type Database = {
           },
         ]
       >;
+      listas_asistencia: Tabla<
+        ListaAsistencia,
+        Pick<ListaAsistencia, "curso_id" | "fecha"> & Partial<Pick<ListaAsistencia, "id" | "creada_por">>,
+        Partial<Omit<ListaAsistencia, "id" | "created_at">>
+      >;
       intentos_login: Tabla<
         IntentoLogin,
         Pick<IntentoLogin, "clave"> & Partial<Omit<IntentoLogin, "clave">>,
@@ -393,8 +408,8 @@ export type Database = {
       >;
       asistencia_docentes: Tabla<
         AsistenciaDocente,
-        Omit<AsistenciaDocente, "id" | "created_at" | "hora_llegada" | "hora_salida" | "registrado_por"> &
-          Partial<Pick<AsistenciaDocente, "id" | "hora_llegada" | "hora_salida" | "registrado_por">>,
+        Omit<AsistenciaDocente, "id" | "created_at" | "hora_llegada" | "hora_salida" | "registrado_por" | "origen"> &
+          Partial<Pick<AsistenciaDocente, "id" | "hora_llegada" | "hora_salida" | "registrado_por" | "origen">>,
         Partial<Omit<AsistenciaDocente, "id" | "created_at">>
       >;
       calificaciones: Tabla<

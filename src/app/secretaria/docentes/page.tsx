@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import { hoyBolivia } from "@/lib/bolivia";
+import { horaMarca, hoyBolivia, minutosAhoraBolivia } from "@/lib/bolivia";
 import { Seccion, TituloPagina } from "@/components/panel/Piezas";
 import { EditorCodigo } from "@/components/panel/EditoresDocente";
-import { BotonAsistenciaDocente } from "@/components/admin/BotonAsistenciaDocente";
+import { BotonAsistenciaManual } from "@/components/panel/BotonAsistenciaManual";
 import { IconoTeclado } from "@/components/ui/IconosEducativos";
 import { gradienteDe } from "@/lib/publico-util";
 import { iniciales } from "@/lib/equipo-publico";
@@ -15,10 +15,11 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
   const { q = "" } = await searchParams;
   const supabase = await crearClienteServidor();
   const hoy = hoyBolivia();
+  const minutosAhora = minutosAhoraBolivia();
 
   const [{ data: docentes }, { data: marcas }, { data: cursos }] = await Promise.all([
     supabase.from("docentes").select("id, nombres, celular, codigo_asistencia, fecha_final").order("nombres"),
-    supabase.from("asistencia_docentes").select("docente_id, hora_llegada, hora_salida").eq("fecha", hoy),
+    supabase.from("asistencia_docentes").select("docente_id, hora_llegada, hora_salida, origen").eq("fecha", hoy),
     supabase.from("cursos").select("nombre, docente_id"),
   ]);
 
@@ -98,11 +99,11 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
                 <div>
                   <p className="mb-1 text-xs font-bold uppercase text-gray-400">Hoy</p>
                   <p className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${m ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
-                    {m ? `Entrada ${m.hora_llegada.slice(0, 5)}${m.hora_salida ? ` · Salida ${m.hora_salida.slice(0, 5)}` : ""}` : "Aún no marcó"}
+                    {m ? `Entrada ${horaMarca(m.hora_llegada, m.origen)}${m.hora_salida ? ` · Salida ${horaMarca(m.hora_salida, m.origen)}` : ""}${m.origen === "manual" ? " · cuaderno" : ""}` : "Aún no marcó"}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <BotonAsistenciaDocente docenteId={d.id} yaMarcado={!!m} />
+                  <BotonAsistenciaManual docenteId={d.id} nombre={d.nombres} hoy={hoy} minutosAhora={minutosAhora} yaMarcado={!!m} />
                   <Link href={`/secretaria/docentes/${d.id}`} className="rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-bold text-azul-brillante hover:bg-sky-100">
                     Editar
                   </Link>

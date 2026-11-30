@@ -635,9 +635,6 @@ dialog.modal[open]::backdrop {
 .oso[data-estado="peek"] .oso-pata.der {
   transform: translate(6px, -30px) rotate(14deg);
 }
-.oso[data-estado="peek"] .oso-ojos {
-  transform: translate(4px, 2px);
-}
 
 /* Cargando */
 .oso[data-estado="loading"] .oso-ojos {
@@ -900,5 +897,58 @@ div:has(> [aria-invalid="true"]) > label {
   }
   .popup-confeti {
     display: none;
+  }
+}
+
+/* ============ Reloj digital (pantalla LCD) ============ */
+.lcd-on {
+  filter: drop-shadow(0 0 3px rgba(103, 232, 249, 0.95)) drop-shadow(0 0 8px rgba(34, 211, 238, 0.55));
+}
+.lcd-parpadeo {
+  animation: lcd-parpadeo 1.2s steps(1, end) infinite;
+}
+@keyframes lcd-parpadeo {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lcd-parpadeo {
+    animation: none;
+  }
+}
+
+/* ============ Lista de asistencia ============ */
+.celda-pop {
+  animation: celda-pop 0.28s cubic-bezier(0.34, 1.7, 0.5, 1);
+}
+@keyframes celda-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.columna-nueva {
+  animation: columna-nueva 2.2s ease-out;
+}
+@keyframes columna-nueva {
+  0%,
+  35% {
+    background-color: #d1fae5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celda-pop,
+  .columna-nueva {
+    animation: none;
   }
 }
