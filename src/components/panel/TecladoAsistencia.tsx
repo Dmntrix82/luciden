@@ -66,22 +66,22 @@ export function TecladoAsistencia() {
   }, []);
 
   return (
-    <div className="relative mx-auto flex w-full max-w-md flex-col items-center gap-6">
+    <div className="relative mx-auto flex w-full max-w-md flex-col items-center gap-[clamp(0.5rem,2.4dvh,1.5rem)]">
       <div className="text-center text-white">
-        <p className="font-mono text-6xl font-extrabold tabular-nums tracking-tight sm:text-7xl">{hora}</p>
-        <p className="mt-1 text-sm capitalize text-white/80">{fecha} · La Paz, Bolivia</p>
+        <p className="font-mono text-[clamp(2.25rem,min(15vw,9.5dvh),4.5rem)] font-extrabold leading-none tabular-nums tracking-tight">{hora}</p>
+        <p className="mt-[clamp(0.15rem,0.8dvh,0.25rem)] text-[clamp(0.7rem,1.8dvh,0.875rem)] capitalize text-white/80">{fecha} · La Paz, Bolivia</p>
       </div>
 
-      <div className="rounded-3xl bg-white/95 p-6 shadow-2xl shadow-black/30">
-        <p className="mb-4 text-center text-lg font-bold text-azul-oscuro">
+      <div className="rounded-3xl bg-white/95 p-[clamp(0.75rem,2.6dvh,1.5rem)] shadow-2xl shadow-black/30">
+        <p className="mb-[clamp(0.5rem,1.6dvh,1rem)] text-center text-[clamp(0.95rem,2.4dvh,1.125rem)] font-bold text-azul-oscuro">
           {codigo.length === 4 ? "Revisa tu código y pulsa ✓" : "Ingresa tu código de 4 dígitos"}
         </p>
 
-        <div className="mb-6 flex justify-center gap-3" aria-live="polite">
+        <div className="mb-[clamp(0.6rem,2.2dvh,1.5rem)] flex justify-center gap-[clamp(0.4rem,1.5dvh,0.75rem)]" aria-live="polite">
           {[0, 1, 2, 3].map((i) => (
             <span
               key={i}
-              className={`grid h-14 w-12 place-items-center rounded-2xl border-2 text-3xl font-extrabold transition-all duration-150 ${
+              className={`grid h-[clamp(2.6rem,7dvh,3.75rem)] w-[clamp(2.3rem,6dvh,3.2rem)] place-items-center rounded-2xl border-2 text-[clamp(1.4rem,3.8dvh,1.875rem)] font-extrabold transition-all duration-150 ${
                 codigo[i] ? "scale-105 border-azul-brillante bg-azul-brillante/10 text-azul-brillante" : "border-gray-200 text-gray-300"
               }`}
             >
@@ -90,7 +90,7 @@ export function TecladoAsistencia() {
           ))}
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-[clamp(0.4rem,1.5dvh,0.75rem)]">
           {TECLAS.map((t) => (
             <button
               key={t}
@@ -98,7 +98,7 @@ export function TecladoAsistencia() {
               onClick={() => pulsar(t)}
               disabled={enProgreso}
               aria-label={t === "borrar" ? "Borrar" : t === "ok" ? "Confirmar" : t}
-              className={`h-16 rounded-2xl text-2xl font-extrabold shadow-md transition-all active:scale-90 disabled:opacity-50 ${
+              className={`h-[clamp(2.75rem,8.8dvh,4.5rem)] rounded-2xl text-[clamp(1.25rem,3.4dvh,1.5rem)] font-extrabold shadow-md transition-all active:scale-90 disabled:opacity-50 ${
                 t === "ok"
                   ? `bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-emerald-500/40 ${codigo.length === 4 ? "animate-pulse ring-4 ring-emerald-300" : "opacity-60"}`
                   : t === "borrar"

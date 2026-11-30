@@ -56,16 +56,18 @@ export default async function PaginaAsistencia() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className={`flex flex-col ${esPersonal ? "min-h-dvh" : "h-dvh overflow-hidden overscroll-none"}`}>
       <Suspense fallback={null}>
         <BarraVolverPanel />
       </Suspense>
-      <div className="hero-fondo relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4 py-10">
+      <div className={`hero-fondo relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4 ${esPersonal ? "py-10" : "min-h-0 py-[clamp(0.5rem,3dvh,2.5rem)]"}`}>
         <div className="mancha -left-24 -top-24 h-96 w-96 bg-sky-400" />
         <div className="mancha -bottom-24 -right-24 h-96 w-96 bg-amber-300/60 [animation-delay:-6s]" />
         <div className="hero-puntos pointer-events-none absolute inset-0" />
-        <div className="relative flex w-full flex-col items-center gap-8">
-          <Logo tamano="md" conSlogan claro />
+        <div className="relative flex w-full flex-col items-center gap-[clamp(0.5rem,3dvh,2rem)]">
+          <div className="[@media(max-height:560px)]:hidden">
+            <Logo tamano="md" conSlogan claro />
+          </div>
           <TecladoAsistencia />
           {esPersonal && <PanelMarcasHoy marcas={marcas} quien={ROLES_PERSONAL[rol!]} />}
         </div>
