@@ -40,7 +40,7 @@ export default async function PaginaEstudiantesSecretaria({
   searchParams: Promise<{ q?: string; curso?: string; estado?: string; sexo?: string; pagina?: string }>;
 }) {
   const { q = "", curso = "", estado = "todos", sexo = "", pagina = "1" } = await searchParams;
-  const { filas, resumen } = await obtenerCobranza();
+  const { filas, resumen, error } = await obtenerCobranza();
 
   const cursos = Array.from(new Set(filas.flatMap((f) => f.cursos))).sort((a, b) => a.localeCompare(b));
   const buscar = q.trim().toLowerCase();
@@ -98,6 +98,13 @@ export default async function PaginaEstudiantesSecretaria({
           </Link>
         }
       />
+
+      {error && (
+        <div className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 ring-1 ring-rose-200" role="alert">
+          No se pudo cargar la lista de estudiantes.
+          {process.env.NODE_ENV !== "production" && <span className="block font-mono text-xs font-normal">Detalle técnico: {error}</span>}
+        </div>
+      )}
 
       {/* Filtros por estado */}
       <div className="flex flex-wrap gap-2">

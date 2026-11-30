@@ -29,12 +29,14 @@ export async function obtenerCobranza(): Promise<{
   filas: FilaCobranza[];
   resumen: ResumenCobranza;
   hoy: string;
+  /** Mensaje técnico si no se pudo leer la lista de estudiantes. */
+  error?: string;
 }> {
   const supabase = await crearClienteServidor();
   const hoy = hoyBolivia();
 
-  const [{ data: estudiantes }, { data: pagos }, { data: telefonos }, { data: extras }] = await Promise.all([
-    supabase.from("estudiantes").select("*, cursos(nombre, docentes(nombres))").limit(5000),
+  const [{ data: estudiantes, error: errorEstudiantes }, { data: pagos }, { data: telefonos }, { data: extras }] = await Promise.all([
+    supabase.from("estudiantes").select("*, cursos!estudiantes_curso_id_fkey(nombre, docentes(nombres))").limit(5000),
     supabase.from("pagos").select("estudiante_id, monto").limit(20000),
     supabase.from("estudiante_telefonos").select("*").limit(20000),
     supabase.from("estudiante_cursos").select("estudiante_id, cursos(nombre)").limit(20000),
@@ -88,7 +90,8 @@ export async function obtenerCobranza(): Promise<{
       a.estudiante.apellido_paterno.localeCompare(b.estudiante.apellido_paterno)
   );
 
-  return { filas, resumen, hoy };
+  if (errorEstudiantes) console.error("[obtenerCobranza]", errorEstudiantes);
+  return { filas, resumen, hoy, error: errorEstudiantes ? errorEstudiantes.message : undefined };
 }
 
 export function nombreCompleto(e: Pick<Estudiante, "nombres" | "apellido_paterno" | "apellido_materno">) {

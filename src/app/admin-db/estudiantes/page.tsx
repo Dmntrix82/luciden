@@ -41,7 +41,7 @@ export default async function PaginaEstudiantes({
 
   const supabase = await crearClienteServidor();
 
-  let consulta = supabase.from("estudiantes").select("*, cursos(nombre)", { count: "exact" });
+  let consulta = supabase.from("estudiantes").select("*, cursos!estudiantes_curso_id_fkey(nombre)", { count: "exact" });
   if (buscar) consulta = consulta.or(expresionBusqueda(buscar));
   if (cursoId) consulta = consulta.eq("curso_id", cursoId);
   if (estadoPago) consulta = consulta.eq("estado_pago", estadoPago as EstadoPago);

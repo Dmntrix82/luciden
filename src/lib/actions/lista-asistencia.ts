@@ -11,26 +11,44 @@ type Cliente = Awaited<ReturnType<typeof crearClienteServidor>>;
 const REGEX_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const DIAS_ATRAS_DOCENTE = 45;
 
+/** Solo en tu computador (desarrollo): agrega la causa técnica real al mensaje. */
+function detalle(error: { message: string } | null | undefined): string {
+  if (process.env.NODE_ENV === "production" || !error) return "";
+  console.error("[lista-asistencia]", error);
+  return ` (Detalle técnico: ${error.message})`;
+}
+
 function restarDias(iso: string, dias: number) {
   const [a, m, d] = iso.split("-").map(Number);
   const f = new Date(Date.UTC(a, m - 1, d - dias));
   return f.toISOString().slice(0, 10);
 }
 
-/** Comprueba quién es y que la fecha sea válida. Los permisos finos los hace la base de datos (RLS). */
-async function validar(fecha: string): Promise<{ ok: true; id: string; rol: string } | { ok: false; error: string }> {
+async function usuarioPermitido(): Promise<{ ok: true; id: string; rol: string } | { ok: false; error: string }> {
   const usuario = await obtenerUsuarioActual();
   const rol = usuario?.perfil?.rol;
   if (!usuario?.perfil?.activo || !rol || !["docente", "secretaria", "admin_db"].includes(rol)) {
     return { ok: false, error: "No tienes permiso para pasar lista." };
   }
-  if (!REGEX_FECHA.test(fecha)) return { ok: false, error: "La fecha no es válida." };
-  const hoy = hoyBolivia();
-  if (fecha > hoy) return { ok: false, error: "No se puede pasar lista de una fecha futura." };
-  if (rol === "docente" && fecha < restarDias(hoy, DIAS_ATRAS_DOCENTE)) {
-    return { ok: false, error: `Solo puedes pasar lista de los últimos ${DIAS_ATRAS_DOCENTE} días. Pide ayuda en secretaría.` };
-  }
   return { ok: true, id: usuario.id, rol };
+}
+
+function errorDeFecha(fecha: string, rol: string): string | null {
+  if (!REGEX_FECHA.test(fecha)) return "La fecha no es válida.";
+  const hoy = hoyBolivia();
+  if (fecha > hoy) return "No se puede pasar lista de una fecha futura.";
+  if (rol === "docente" && fecha < restarDias(hoy, DIAS_ATRAS_DOCENTE)) {
+    return `Solo puedes pasar lista de los últimos ${DIAS_ATRAS_DOCENTE} días. Pide ayuda en secretaría.`;
+  }
+  return null;
+}
+
+/** Comprueba quién es y que la fecha sea válida. Los permisos finos los hace la base de datos (RLS). */
+async function validar(fecha: string): Promise<{ ok: true; id: string; rol: string } | { ok: false; error: string }> {
+  const u = await usuarioPermitido();
+  if (!u.ok) return u;
+  const e = errorDeFecha(fecha, u.rol);
+  return e ? { ok: false, error: e } : u;
 }
 
 async function asegurarLista(supabase: Cliente, cursoId: string, fecha: string, usuarioId: string) {
@@ -60,50 +78,81 @@ export async function crearListaAsistencia(cursoId: string, fecha: string): Prom
 
   const supabase = await crearClienteServidor();
   const { error } = await asegurarLista(supabase, cursoId, fecha, v.id);
-  if (error) return { error: "No se pudo crear la lista. Intenta de nuevo." };
+  if (error) return { error: `No se pudo crear la lista. Intenta de nuevo.${detalle(error)}` };
   refrescar(cursoId);
   return {};
 }
 
+export interface CambioMarca {
+  estudianteId: string;
+  fecha: string;
+  /** null = dejar la casilla vacía */
+  estado: EstadoMarca | null;
+}
+
 /**
- * Guarda UNA casilla (se llama sola, con cada toque). `estado = null` deja la casilla vacía.
- * Es idempotente: repetir la misma llamada deja el mismo resultado, así que reintentar es seguro.
+ * Guarda VARIAS casillas de una vez (el cliente las agrupa mientras el docente toca).
+ * Es idempotente: reenviar el mismo lote deja el mismo resultado, así que reintentar es seguro.
+ * Las casillas de estudiantes que no pertenecen al curso se ignoran.
  */
-export async function guardarMarca(
-  cursoId: string,
-  estudianteId: string,
-  fecha: string,
-  estado: EstadoMarca | null
-): Promise<{ error?: string }> {
-  const v = await validar(fecha);
-  if (!v.ok) return { error: v.error };
-  if (estado !== null && !["presente", "permiso", "falta"].includes(estado)) return { error: "Estado no válido." };
+export async function guardarMarcas(cursoId: string, cambios: CambioMarca[]): Promise<{ error?: string; ignorados?: number }> {
+  if (!Array.isArray(cambios) || cambios.length === 0) return {};
+  if (cambios.length > 1000) return { error: "Demasiados cambios a la vez." };
+
+  const u = await usuarioPermitido();
+  if (!u.ok) return { error: u.error };
+
+  for (const c of cambios) {
+    const e = errorDeFecha(c.fecha, u.rol);
+    if (e) return { error: e };
+    if (c.estado !== null && !["presente", "permiso", "falta"].includes(c.estado)) return { error: "Estado no válido." };
+  }
 
   const supabase = await crearClienteServidor();
-  const inscritos = await idsInscritos(supabase, cursoId);
-  if (!inscritos.includes(estudianteId)) return { error: "Ese estudiante no está inscrito en este curso." };
+  const inscritos = new Set(await idsInscritos(supabase, cursoId));
+  const validos = cambios.filter((c) => inscritos.has(c.estudianteId));
+  const ignorados = cambios.length - validos.length;
 
-  const { error: errorLista } = await asegurarLista(supabase, cursoId, fecha, v.id);
-  if (errorLista) return { error: "No se pudo guardar (lista). Intenta de nuevo." };
+  // La lista de ese día ya se creó al crear la columna; esto solo la asegura (si falla, no importa:
+  // las marcas igual aparecen porque la pantalla toma las fechas de las propias marcas).
+  const fechas = Array.from(new Set(validos.map((c) => c.fecha)));
+  if (fechas.length > 0) {
+    await supabase
+      .from("listas_asistencia")
+      .upsert(fechas.map((fecha) => ({ curso_id: cursoId, fecha, creada_por: u.id })), {
+        onConflict: "curso_id,fecha",
+        ignoreDuplicates: true,
+      });
+  }
 
-  if (estado === null) {
+  const poner = validos.filter((c) => c.estado !== null);
+  if (poner.length > 0) {
+    const { error } = await supabase.from("asistencias").upsert(
+      poner.map((c) => ({
+        curso_id: cursoId,
+        estudiante_id: c.estudianteId,
+        fecha: c.fecha,
+        estado: c.estado as EstadoMarca,
+        registrado_por: u.id,
+      })),
+      { onConflict: "curso_id,estudiante_id,fecha" }
+    );
+    if (error) return { error: `No se pudo guardar el cambio.${detalle(error)}` };
+  }
+
+  const vaciar = validos.filter((c) => c.estado === null);
+  for (const fecha of Array.from(new Set(vaciar.map((c) => c.fecha)))) {
+    const ids = vaciar.filter((c) => c.fecha === fecha).map((c) => c.estudianteId);
     const { error } = await supabase
       .from("asistencias")
       .delete()
       .eq("curso_id", cursoId)
-      .eq("estudiante_id", estudianteId)
-      .eq("fecha", fecha);
-    if (error) return { error: "No se pudo guardar el cambio." };
-  } else {
-    const { error } = await supabase
-      .from("asistencias")
-      .upsert(
-        { curso_id: cursoId, estudiante_id: estudianteId, fecha, estado, registrado_por: v.id },
-        { onConflict: "curso_id,estudiante_id,fecha" }
-      );
-    if (error) return { error: "No se pudo guardar el cambio." };
+      .eq("fecha", fecha)
+      .in("estudiante_id", ids);
+    if (error) return { error: `No se pudo guardar el cambio.${detalle(error)}` };
   }
-  return {};
+
+  return { ignorados };
 }
 
 /** Marca como "asistió" a todos los de una lista que aún están en blanco. */
@@ -122,7 +171,7 @@ export async function marcarTodosPresentes(cursoId: string, fecha: string): Prom
   const pendientes = inscritos.filter((id) => !yaMarcados.has(id));
 
   const { error: errorLista } = await asegurarLista(supabase, cursoId, fecha, v.id);
-  if (errorLista) return { error: "No se pudo guardar. Intenta de nuevo." };
+  if (errorLista) return { error: `No se pudo guardar. Intenta de nuevo.${detalle(errorLista)}` };
 
   if (pendientes.length > 0) {
     const { error } = await supabase
@@ -131,7 +180,7 @@ export async function marcarTodosPresentes(cursoId: string, fecha: string): Prom
         pendientes.map((estudiante_id) => ({ curso_id: cursoId, estudiante_id, fecha, estado: "presente" as const, registrado_por: v.id })),
         { onConflict: "curso_id,estudiante_id,fecha" }
       );
-    if (error) return { error: "No se pudo marcar a todos. Intenta de nuevo." };
+    if (error) return { error: `No se pudo marcar a todos. Intenta de nuevo.${detalle(error)}` };
   }
   return { marcados: pendientes };
 }
@@ -150,7 +199,7 @@ export async function eliminarListaAsistencia(cursoId: string, fecha: string): P
   if (count && count > 0) return { error: "Esa lista ya tiene marcas. Deja las casillas en blanco para poder borrarla." };
 
   const { error } = await supabase.from("listas_asistencia").delete().eq("curso_id", cursoId).eq("fecha", fecha);
-  if (error) return { error: "No se pudo borrar la lista." };
+  if (error) return { error: `No se pudo borrar la lista.${detalle(error)}` };
   refrescar(cursoId);
   return {};
 }

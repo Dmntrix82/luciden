@@ -22,7 +22,7 @@ export async function exportarEstudiantesCSV(
   filtros: FiltrosEstudiantes
 ): Promise<{ csv?: string; error?: string }> {
   const supabase = await crearClienteServidor();
-  let consulta = supabase.from("estudiantes").select("*, cursos(nombre)");
+  let consulta = supabase.from("estudiantes").select("*, cursos!estudiantes_curso_id_fkey(nombre)");
 
   if (filtros.buscar) {
     consulta = consulta.or(expresionBusqueda(filtros.buscar));

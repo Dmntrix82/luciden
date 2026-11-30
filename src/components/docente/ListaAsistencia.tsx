@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import {
   crearListaAsistencia,
   eliminarListaAsistencia,
-  guardarMarca,
+  guardarMarcas,
+  type CambioMarca,
   marcarTodosPresentes,
   type EstadoMarca,
 } from "@/lib/actions/lista-asistencia";
@@ -31,7 +32,7 @@ function siguiente(actual: EstadoAsistencia | undefined): EstadoMarca | null {
 const ESTILO_CELDA: Record<EstadoAsistencia, { letra: string; clase: string; nombre: string }> = {
   presente: { letra: "P", clase: "bg-emerald-500 text-white shadow-emerald-500/40", nombre: "Asistió" },
   atrasado: { letra: "R", clase: "bg-amber-400 text-azul-oscuro shadow-amber-400/40", nombre: "Retraso" },
-  permiso: { letra: "L", clase: "bg-sky-500 text-white shadow-sky-500/40", nombre: "Permiso" },
+  permiso: { letra: "L", clase: "bg-sky-500 text-white shadow-sky-500/40", nombre: "Permiso (licencia)" },
   falta: { letra: "F", clase: "bg-rose-500 text-white shadow-rose-500/40", nombre: "Falta" },
 };
 
@@ -93,81 +94,89 @@ export function ListaAsistencia({
   const [borrando, setBorrando] = useState<string | null>(null);
   const [ayuda, setAyuda] = useState(false);
   const [tocada, setTocada] = useState<string | null>(null);
+  const [toque, setToque] = useState<{ id: number; texto: string; estado: EstadoAsistencia | null } | null>(null);
+  const avisoToque = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const contadorToque = useRef(0);
 
   const contenedor = useRef<HTMLDivElement>(null);
-  const pendientes = useRef(new Map<string, { estudianteId: string; fecha: string; estado: EstadoMarca | null }>());
-  const temporizadores = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const enVuelo = useRef(0);
-  const enviarRef = useRef<(clave: string, intento?: number) => Promise<void>>(undefined);
+  const pendientes = useRef(new Map<string, CambioMarca>());
+  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reintento = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const enCurso = useRef<Promise<boolean> | null>(null);
+  const fallos = useRef(0);
+  const enviarLoteRef = useRef<() => Promise<boolean>>(undefined);
 
-  /* ----- Guardado automático ----- */
+  /* ----- Guardado automático -----
+   * Los toques se juntan en una cola. Un solo envío a la vez (en orden) manda todo lo pendiente
+   * en un lote. Si falla (sin internet, servidor ocupado) se reintenta solo, cada vez con más espera,
+   * y el cambio sigue en pantalla. Enviar el mismo lote dos veces es seguro. */
 
-  const actualizarEstadoGuardado = useCallback(() => {
-    if (pendientes.current.size === 0 && enVuelo.current === 0) setGuardado((g) => (g === "error" ? g : "ok"));
-  }, []);
+  const enviarLote = useCallback((): Promise<boolean> => {
+    if (enCurso.current) return enCurso.current;
+    if (pendientes.current.size === 0) return Promise.resolve(true);
 
-  const enviar = useCallback(
-    async (clave: string, intento = 0) => {
-      const p = pendientes.current.get(clave);
-      if (!p) return;
-      enVuelo.current++;
-      try {
-        const r = await guardarMarca(cursoId, p.estudianteId, p.fecha, p.estado);
-        if (r.error) {
-          // Error "lógico" (permiso, fecha…): no sirve reintentar
-          pendientes.current.delete(clave);
-          setAviso(r.error);
-          setGuardado("error");
-        } else if (pendientes.current.get(clave) === p) {
-          pendientes.current.delete(clave);
-          setAviso(null);
-          setGuardado(pendientes.current.size === 0 ? "ok" : "guardando");
+    const tarea = (async () => {
+      let ok = true;
+      while (pendientes.current.size > 0 && ok) {
+        const lote = new Map(pendientes.current);
+        let mensaje: string | null = null;
+        try {
+          const r = await guardarMarcas(cursoId, Array.from(lote.values()));
+          mensaje = r.error ?? null;
+        } catch {
+          mensaje = "Sin conexión o servidor ocupado. Tus cambios siguen aquí y se guardarán solos.";
         }
-      } catch {
-        // Sin internet: se conserva el cambio y se reintenta solo
-        setGuardado("error");
-        setAviso("Sin conexión. Tus cambios están a salvo en esta pantalla y se guardarán solos al volver el internet.");
-        const espera = Math.min(3000 * (intento + 1), 15000);
-        temporizadores.current.set(
-          clave,
-          setTimeout(() => void enviarRef.current?.(clave, intento + 1), espera)
-        );
-      } finally {
-        enVuelo.current--;
-        actualizarEstadoGuardado();
+
+        if (mensaje === null) {
+          // Se quitan solo las casillas que no volvieron a cambiar mientras se enviaba
+          lote.forEach((c, k) => {
+            if (pendientes.current.get(k) === c) pendientes.current.delete(k);
+          });
+          fallos.current = 0;
+          setAviso(null);
+        } else {
+          ok = false;
+          fallos.current++;
+          setAviso(mensaje);
+          const espera = Math.min(2000 * fallos.current, 10000);
+          if (reintento.current) clearTimeout(reintento.current);
+          reintento.current = setTimeout(() => {
+            void enviarLoteRef.current?.();
+          }, espera);
+        }
       }
-    },
-    [cursoId, actualizarEstadoGuardado]
-  );
+      return ok;
+    })();
+
+    enCurso.current = tarea;
+    void tarea.then((ok) => {
+      enCurso.current = null;
+      setGuardado(ok ? (pendientes.current.size === 0 ? "ok" : "guardando") : "error");
+    });
+    return tarea;
+  }, [cursoId]);
 
   useEffect(() => {
-    enviarRef.current = enviar;
-  }, [enviar]);
+    enviarLoteRef.current = enviarLote;
+  }, [enviarLote]);
 
   const programar = useCallback(
     (estudianteId: string, fecha: string, estado: EstadoMarca | null) => {
-      const clave = `${estudianteId}|${fecha}`;
-      pendientes.current.set(clave, { estudianteId, fecha, estado });
-      const previo = temporizadores.current.get(clave);
-      if (previo) clearTimeout(previo);
+      pendientes.current.set(`${estudianteId}|${fecha}`, { estudianteId, fecha, estado });
       setGuardado("guardando");
-      temporizadores.current.set(
-        clave,
-        setTimeout(() => enviar(clave), 450)
-      );
+      if (temporizador.current) clearTimeout(temporizador.current);
+      // Pausa corta: si sigues tocando, todo viaja junto en un solo envío
+      temporizador.current = setTimeout(() => void enviarLote(), 700);
     },
-    [enviar]
+    [enviarLote]
   );
 
   /** Envía ya todo lo pendiente (al salir de la pantalla, al volver el internet o antes de acciones en bloque). */
   const vaciarPendientes = useCallback(async () => {
-    const claves = Array.from(pendientes.current.keys());
-    for (const c of claves) {
-      const t = temporizadores.current.get(c);
-      if (t) clearTimeout(t);
-    }
-    await Promise.all(claves.map((c) => enviar(c)));
-  }, [enviar]);
+    if (temporizador.current) clearTimeout(temporizador.current);
+    if (reintento.current) clearTimeout(reintento.current);
+    return enviarLote();
+  }, [enviarLote]);
 
   useEffect(() => {
     const alOcultar = () => {
@@ -185,14 +194,12 @@ export function ListaAsistencia({
     window.addEventListener("pagehide", alOcultar);
     window.addEventListener("online", alVolverInternet);
     window.addEventListener("beforeunload", alSalir);
-    const temporizadoresActuales = temporizadores.current;
     return () => {
       document.removeEventListener("visibilitychange", alOcultar);
       window.removeEventListener("pagehide", alOcultar);
       window.removeEventListener("online", alVolverInternet);
       window.removeEventListener("beforeunload", alSalir);
       void vaciarPendientes();
-      temporizadoresActuales.forEach((t) => clearTimeout(t));
     };
   }, [vaciarPendientes]);
 
@@ -224,7 +231,6 @@ export function ListaAsistencia({
         setGuardado("error");
       } else {
         setAviso(null);
-        actualizarEstadoGuardado();
         setGuardado(pendientes.current.size === 0 ? "ok" : "guardando");
       }
     } catch {
@@ -247,11 +253,22 @@ export function ListaAsistencia({
     });
     if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(8);
     programar(estudianteId, fecha, nuevo);
+
+    const alumno = estudiantes.find((x) => x.id === estudianteId);
+    const nombreCorto = alumno ? `${alumno.nombres.split(" ")[0]} ${alumno.apellidos.split(" ")[0]}` : "";
+    if (avisoToque.current) clearTimeout(avisoToque.current);
+    setToque({
+      id: ++contadorToque.current,
+      texto: `${nombreCorto} · ${partesFecha(fecha).corta}`,
+      estado: nuevo,
+    });
+    avisoToque.current = setTimeout(() => setToque(null), 1800);
   }
 
   async function todosPresentes(fecha: string) {
     if (!puedeEditar) return;
-    await vaciarPendientes();
+    const sinPendientes = await vaciarPendientes();
+    if (!sinPendientes) return; // hay cambios sin guardar: el aviso ya lo explica
     setGuardado("guardando");
     // Optimista: se llenan las casillas vacías
     setMarcas((m) => {
@@ -384,9 +401,16 @@ export function ListaAsistencia({
       {aviso && (
         <div className="entrada flex items-start justify-between gap-3 rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 ring-1 ring-rose-200" role="alert">
           <span>{aviso}</span>
-          <button type="button" onClick={() => setAviso(null)} className="shrink-0 text-rose-400" aria-label="Cerrar aviso">
-            ✕
-          </button>
+          <span className="flex shrink-0 items-center gap-2">
+            {guardado === "error" && (
+              <button type="button" onClick={() => void vaciarPendientes()} className="rounded-lg bg-white px-2.5 py-1 text-xs font-extrabold text-rose-700 shadow-sm active:scale-95">
+                Reintentar ahora
+              </button>
+            )}
+            <button type="button" onClick={() => setAviso(null)} className="text-rose-400" aria-label="Cerrar aviso">
+              ✕
+            </button>
+          </span>
         </div>
       )}
 
@@ -444,7 +468,7 @@ export function ListaAsistencia({
           </div>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] font-medium">
             <li>
-              <b>P</b> asistió · <b>L</b> permiso · <b>F</b> falta · vacío = sin marcar.
+              <b>P</b> asistió · <b>L</b> permiso (licencia) · <b>F</b> falta · vacío = sin marcar.
             </li>
             <li>El botón <b>Todos ✓</b> de una columna marca a todos como asistieron; luego cambia solo a quienes faltaron.</li>
             <li>
@@ -454,6 +478,22 @@ export function ListaAsistencia({
           </ul>
         </div>
       )}
+
+      {/* ===== Leyenda (siempre visible) ===== */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-white px-4 py-2.5 text-[13px] font-bold text-azul-oscuro shadow-sm ring-1 ring-sky-100" aria-label="Significado de las letras">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500 text-xs font-extrabold text-white">P</span> Asistió
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-sky-500 text-xs font-extrabold text-white">L</span> Permiso (licencia)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-rose-500 text-xs font-extrabold text-white">F</span> Falta
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-gray-500">
+          <span className="grid h-6 w-6 place-items-center rounded-full border-2 border-dashed border-gray-300 text-xs text-gray-300">–</span> Sin marcar
+        </span>
+      </div>
 
       {/* ===== Tabla ===== */}
       <div ref={contenedor} className="relative max-h-[70dvh] overflow-auto rounded-3xl bg-white shadow-lg shadow-azul-medio/10 ring-1 ring-sky-100">
@@ -563,6 +603,25 @@ export function ListaAsistencia({
           </div>
         )}
       </div>
+
+      {/* ===== Aviso de lo que se acaba de marcar ===== */}
+      {toque && (
+        <div
+          key={toque.id}
+          className="popup-entrar pointer-events-none fixed inset-x-0 bottom-5 z-[80] flex justify-center px-4"
+          role="status"
+          aria-live="polite"
+        >
+          <span
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-extrabold shadow-xl ${
+              toque.estado ? ESTILO_CELDA[toque.estado].clase : "bg-gray-700 text-white"
+            }`}
+          >
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-white/25 text-xs">{toque.estado ? ESTILO_CELDA[toque.estado].letra : "–"}</span>
+            {toque.texto}: {toque.estado ? ESTILO_CELDA[toque.estado].nombre : "Sin marcar"}
+          </span>
+        </div>
+      )}
 
       {/* ===== Calendario para otra fecha ===== */}
       {verCalendario &&
