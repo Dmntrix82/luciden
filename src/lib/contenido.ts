@@ -20,4 +20,4 @@ export const obtenerMapaContenido = unstable_cache(
 );
 
 export type { MapaContenido } from "@/lib/contenido-helpers";
-export { textoDe, colorDe, imagenDe } from "@/lib/contenido-helpers";
+export { textoDe, colorDe, imagenDe, visibleDe, datoVisible } from "@/lib/contenido-helpers";

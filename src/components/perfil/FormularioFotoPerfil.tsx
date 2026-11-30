@@ -1,15 +1,12 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { subirFotoPerfil } from "@/lib/actions/perfil";
-import { Boton } from "@/components/ui/Boton";
-import { Mensaje } from "@/components/ui/Mensaje";
-import type { EstadoFormulario } from "@/lib/actions/auth";
+import { useFormularioEstable } from "@/components/ui/useFormularioEstable";
 
-const estadoInicial: EstadoFormulario = {};
-
+/** Foto grande de la tarjeta de identidad, con botón para cambiarla. */
 export function FormularioFotoPerfil({ fotoUrl, nombreCompleto }: { fotoUrl: string | null; nombreCompleto: string | null }) {
-  const [estado, accionFormulario, enProgreso] = useActionState(subirFotoPerfil, estadoInicial);
+  const { alEnviar, enProgreso, modal } = useFormularioEstable(subirFotoPerfil);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -26,41 +23,32 @@ export function FormularioFotoPerfil({ fotoUrl, nombreCompleto }: { fotoUrl: str
   const inicial = (nombreCompleto ?? "?").trim().charAt(0).toUpperCase();
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white p-6">
-      <h2 className="font-semibold text-azul-oscuro">Foto de perfil</h2>
-      <div className="mt-3 flex items-center gap-4">
-        <div className="h-20 w-20 overflow-hidden rounded-full bg-gris-claro">
-          {urlMostrada ? (
-            // eslint-disable-next-line @next/next/no-img-element -- puede ser una URL blob: de previsualización local
-            <img src={urlMostrada} alt="Foto de perfil" className="h-full w-full object-cover" />
-          ) : (
-            <div className="flex h-full items-center justify-center text-2xl font-semibold text-gray-400">
-              {inicial}
-            </div>
-          )}
-        </div>
-        <form action={accionFormulario} className="flex flex-1 flex-col gap-3">
-          {estado.error && <Mensaje tipo="error" texto={estado.error} />}
-          {estado.exito && <Mensaje tipo="exito" texto={estado.exito} />}
-          <input
-            ref={inputRef}
-            type="file"
-            name="archivo"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            onChange={manejarSeleccion}
-            required
-            className="hidden"
-          />
-          <div className="flex gap-2">
-            <Boton type="button" variante="secundario" onClick={() => inputRef.current?.click()}>
-              Cargar imagen
-            </Boton>
-            <Boton type="submit" disabled={enProgreso || !previewUrl}>
-              {enProgreso ? "Guardando..." : "Guardar cambios"}
-            </Boton>
-          </div>
-        </form>
-      </div>
-    </div>
+    <form onSubmit={alEnviar} noValidate className="flex flex-col items-center gap-3">
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        aria-label="Cambiar foto de perfil"
+        className="group relative h-32 w-32 overflow-hidden rounded-full bg-white/20 shadow-2xl ring-4 ring-white/70 transition-transform hover:scale-105 active:scale-95 sm:h-36 sm:w-36"
+      >
+        {urlMostrada ? (
+          // eslint-disable-next-line @next/next/no-img-element -- puede ser una URL blob: de previsualización local
+          <img src={urlMostrada} alt="Foto de perfil" className="h-full w-full object-cover" />
+        ) : (
+          <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-300 to-orange-500 text-5xl font-extrabold text-white">{inicial}</span>
+        )}
+        <span className="absolute inset-x-0 bottom-0 bg-black/55 py-1.5 text-xs font-bold text-white opacity-90 transition-opacity group-hover:opacity-100">📷 Cambiar</span>
+      </button>
+      <input ref={inputRef} type="file" name="archivo" accept="image/png,image/jpeg,image/webp,image/gif" onChange={manejarSeleccion} className="hidden" />
+      {previewUrl && (
+        <button
+          type="submit"
+          disabled={enProgreso}
+          className="entrada rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-2 text-sm font-extrabold text-white shadow-lg shadow-emerald-500/30 transition-all active:scale-95 disabled:opacity-60"
+        >
+          {enProgreso ? "Guardando…" : "💾 Guardar foto"}
+        </button>
+      )}
+      {modal}
+    </form>
   );
 }

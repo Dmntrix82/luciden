@@ -7,6 +7,7 @@ import { iniciales } from "@/lib/equipo-publico";
 import { gradienteDe } from "@/lib/publico-util";
 import { DIAS_SEMANA } from "@/lib/dias-semana";
 import { Modal } from "@/components/publico/Modal";
+import { LapizMiembro } from "@/components/publico/EdicionEquipo";
 import { IconoLibro, IconoReloj, IconoSello, IconoUbicacion } from "@/components/ui/IconosEducativos";
 
 function Avatar({ m, className = "h-24 w-24 text-3xl" }: { m: MiembroEquipo; className?: string }) {
@@ -29,8 +30,9 @@ export function CarruselEquipo({ docentes }: { docentes: MiembroEquipo[] }) {
   const copia = (oculta: boolean) => (
     <div className="flex shrink-0 gap-6 pr-6" aria-hidden={oculta || undefined}>
       {docentes.map((d) => (
+        <div key={d.id + (oculta ? "-b" : "")} className="relative shrink-0">
+        {!oculta && <LapizMiembro m={d} className="right-2 top-2" />}
         <button
-          key={d.id + (oculta ? "-b" : "")}
           type="button"
           tabIndex={oculta ? -1 : 0}
           onClick={() => setAbierto(d)}
@@ -41,9 +43,10 @@ export function CarruselEquipo({ docentes }: { docentes: MiembroEquipo[] }) {
           <p className="mt-1 text-sm font-semibold text-azul-brillante">{d.cargo}</p>
           <p className="mt-1 line-clamp-2 text-xs text-gray-500">{d.especialidad}</p>
           <span className="mt-auto rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-            {d.experiencia_anios} años de experiencia
+            {d.experiencia_anios ?? 0} años de experiencia
           </span>
         </button>
+        </div>
       ))}
     </div>
   );

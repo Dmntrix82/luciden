@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Revelar } from "@/components/publico/Revelar";
 import { ContadorAnimado } from "@/components/publico/ContadorAnimado";
-import { ListaCursos } from "@/components/publico/ListaCursos";
+import { CarruselCursos } from "@/components/publico/CarruselCursos";
+import { Texto } from "@/components/publico/Texto";
 import { clasesBoton } from "@/components/ui/Boton";
 import {
   IconoBirrete,
@@ -15,10 +16,9 @@ import {
   IconoUsuarios,
   IconoWhatsApp,
 } from "@/components/ui/IconosEducativos";
-import { obtenerMapaContenido, textoDe, imagenDe } from "@/lib/contenido";
+import { obtenerMapaContenido, textoDe, imagenDe, datoVisible } from "@/lib/contenido";
 import { obtenerCursosPublicos } from "@/lib/cursos-publico";
 import { obtenerEquipoPublico } from "@/lib/equipo-publico";
-import { INSTITUCION } from "@/lib/institucion-demo";
 import { whatsappInstituto } from "@/lib/publico-util";
 
 export const metadata: Metadata = { title: "Instituto LUCIDEN — Educación con Excelencia" };
@@ -34,19 +34,22 @@ const COLORES_CONFIANZA = [
 export default async function PaginaInicio() {
   const [mapa, cursos, equipo] = await Promise.all([obtenerMapaContenido(), obtenerCursosPublicos(), obtenerEquipoPublico()]);
 
-  const titulo = textoDe(mapa, "hero", "titulo");
-  const subtitulo = textoDe(mapa, "hero", "subtitulo");
   const imagenHero = imagenDe(mapa, "hero", "imagen_fondo");
-  const whatsapp = textoDe(mapa, "contacto", "whatsapp");
+  const whatsapp = datoVisible(mapa, "contacto", "whatsapp");
   const enlaceWa = whatsappInstituto(whatsapp, "Hola, quisiera información sobre los cursos del Instituto LUCIDEN.");
   const numDocentes = equipo.filter((m) => m.tipo === "docente").length;
 
+  const numero = (clave: string, auto: number) => {
+    const guardado = textoDe(mapa, "inicio", clave);
+    return guardado !== "" && Number.isFinite(Number(guardado)) ? Number(guardado) : auto;
+  };
   const cifras = [
-    { valor: INSTITUCION.anosTrayectoria, sufijo: "+", etiqueta: "años de trayectoria", color: "text-amber-300" },
-    { valor: cursos.length, sufijo: "", etiqueta: "cursos disponibles", color: "text-sky-300" },
-    { valor: INSTITUCION.tituladosAprox, sufijo: "+", etiqueta: "estudiantes certificados", color: "text-emerald-300" },
-    { valor: numDocentes, sufijo: "", etiqueta: "docentes titulados", color: "text-pink-300" },
+    { clave: "cifra_anos", valor: numero("cifra_anos", 12), sufijo: "+", color: "text-amber-300" },
+    { clave: "cifra_cursos", valor: numero("cifra_cursos", cursos.length), sufijo: "", color: "text-sky-300" },
+    { clave: "cifra_certificados", valor: numero("cifra_certificados", 1500), sufijo: "+", color: "text-emerald-300" },
+    { clave: "cifra_docentes", valor: numero("cifra_docentes", numDocentes), sufijo: "", color: "text-pink-300" },
   ];
+  const confianza = [1, 2, 3, 4];
 
   return (
     <>
@@ -74,9 +77,9 @@ export default async function PaginaInicio() {
             <Image src="/logo-luciden.png" alt="Instituto LUCIDEN" width={112} height={112} className="relative rounded-full shadow-2xl ring-4 ring-white/30" unoptimized priority />
           </div>
           <h1 className="entrada text-4xl font-extrabold tracking-tight [animation-delay:120ms] sm:text-6xl">
-            <span className="texto-brillo">{titulo}</span>
+            <Texto mapa={mapa} seccion="hero" clave="titulo" className="texto-brillo" />
           </h1>
-          <p className="entrada mt-4 text-lg text-white/90 [animation-delay:240ms] sm:text-2xl">{subtitulo}</p>
+          <Texto mapa={mapa} seccion="hero" clave="subtitulo" as="p" className="entrada mt-4 text-lg text-white/90 [animation-delay:240ms] sm:text-2xl" />
           <div className="entrada mt-9 flex flex-col items-center justify-center gap-3 [animation-delay:360ms] sm:flex-row">
             <Link href="/publico/cursos" className={clasesBoton("acento", "px-7 py-3.5 text-base")}>
               Ver cursos <IconoFlecha />
@@ -104,11 +107,11 @@ export default async function PaginaInicio() {
           <div className="hero-puntos pointer-events-none absolute inset-0" />
           <div className="relative grid grid-cols-2 gap-6 text-center text-white lg:grid-cols-4">
             {cifras.map((c) => (
-              <div key={c.etiqueta}>
-                <p className={`text-4xl font-extrabold sm:text-5xl ${c.color}`}>
+              <div key={c.clave}>
+                <Texto mapa={mapa} seccion="inicio" clave={c.clave} as="p" className={`text-4xl font-extrabold sm:text-5xl ${c.color}`}>
                   <ContadorAnimado valor={c.valor} sufijo={c.sufijo} />
-                </p>
-                <p className="mt-1 text-sm font-semibold text-white/80">{c.etiqueta}</p>
+                </Texto>
+                <Texto mapa={mapa} seccion="inicio" clave={`${c.clave}_texto`} as="p" className="mt-1 text-sm font-semibold text-white/80" />
               </div>
             ))}
           </div>
@@ -118,23 +121,21 @@ export default async function PaginaInicio() {
       {/* ===== CONFIANZA ===== */}
       <section className="mx-auto max-w-6xl px-4 py-16">
         <Revelar className="text-center">
-          <p className="text-sm font-bold uppercase tracking-widest text-azul-brillante">Por qué elegirnos</p>
-          <h2 className="mt-1 text-3xl font-extrabold text-azul-oscuro sm:text-4xl">Un instituto en el que puedes confiar</h2>
-          <p className="mx-auto mt-3 max-w-2xl text-gray-600">
-            Más de {INSTITUCION.anosTrayectoria} años formando estudiantes con seriedad, método y mucho cariño.
-          </p>
+          <Texto mapa={mapa} seccion="inicio" clave="confianza_etiqueta" as="p" className="text-sm font-bold uppercase tracking-widest text-azul-brillante" />
+          <Texto mapa={mapa} seccion="inicio" clave="confianza_titulo" as="h2" className="mt-1 text-3xl font-extrabold text-azul-oscuro sm:text-4xl" />
+          <Texto mapa={mapa} seccion="inicio" clave="confianza_subtitulo" as="p" className="mx-auto mt-3 max-w-2xl text-gray-600" />
         </Revelar>
         <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {INSTITUCION.confianza.map((c, i) => {
+          {confianza.map((n, i) => {
             const Icono = ICONOS_CONFIANZA[i % ICONOS_CONFIANZA.length];
             return (
-              <Revelar key={c.titulo} retraso={i * 90}>
+              <Revelar key={n} retraso={i * 90}>
                 <div className="tarjeta-elevada h-full rounded-2xl border border-azul-medio/10 bg-white p-6 shadow-lg shadow-azul-medio/10">
                   <span className={`grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br ${COLORES_CONFIANZA[i % 4]} text-white shadow-lg`}>
                     <Icono className="h-7 w-7" />
                   </span>
-                  <h3 className="mt-4 font-bold text-azul-oscuro">{c.titulo}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-gray-600">{c.texto}</p>
+                  <Texto mapa={mapa} seccion="inicio" clave={`confianza_${n}_titulo`} as="h3" className="mt-4 block font-bold text-azul-oscuro" />
+                  <Texto mapa={mapa} seccion="inicio" clave={`confianza_${n}_texto`} as="p" className="mt-1.5 text-sm leading-relaxed text-gray-600" />
                 </div>
               </Revelar>
             );
@@ -150,14 +151,9 @@ export default async function PaginaInicio() {
               <IconoSello className="h-12 w-12" />
             </span>
             <div className="text-center sm:text-left">
-              <p className="text-sm font-bold uppercase tracking-widest text-amber-700">Certificación oficial</p>
-              <h2 className="mt-1 text-2xl font-extrabold text-azul-oscuro sm:text-3xl">
-                Certificados con Resolución Ministerial
-              </h2>
-              <p className="mt-2 max-w-2xl text-gray-700">
-                Nuestros estudiantes reciben certificados con respaldo oficial ({INSTITUCION.resolucionMinisterial}), válidos para acreditar su formación.
-                Ya hemos certificado a más de {INSTITUCION.tituladosAprox.toLocaleString("es-BO")} estudiantes.
-              </p>
+              <Texto mapa={mapa} seccion="inicio" clave="certificado_etiqueta" as="p" className="text-sm font-bold uppercase tracking-widest text-amber-700" />
+              <Texto mapa={mapa} seccion="inicio" clave="certificado_titulo" as="h2" className="mt-1 block text-2xl font-extrabold text-azul-oscuro sm:text-3xl" />
+              <Texto mapa={mapa} seccion="inicio" clave="certificado_texto" as="p" className="mt-2 max-w-2xl text-gray-700" />
             </div>
           </div>
         </Revelar>
@@ -168,16 +164,16 @@ export default async function PaginaInicio() {
         <div className="mx-auto max-w-6xl px-4">
           <Revelar className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="text-sm font-bold uppercase tracking-widest text-azul-brillante">Nuestra oferta</p>
-              <h2 className="mt-1 text-3xl font-extrabold text-azul-oscuro sm:text-4xl">Algunos de nuestros cursos</h2>
+              <Texto mapa={mapa} seccion="inicio" clave="destacados_etiqueta" as="p" className="text-sm font-bold uppercase tracking-widest text-azul-brillante" />
+              <Texto mapa={mapa} seccion="inicio" clave="destacados_titulo" as="h2" className="mt-1 block text-3xl font-extrabold text-azul-oscuro sm:text-4xl" />
             </div>
             <Link href="/publico/cursos" className="inline-flex items-center gap-1.5 font-bold text-azul-brillante hover:underline">
               Ver todos los cursos <IconoFlecha />
             </Link>
           </Revelar>
-          <div className="mt-8">
-            <ListaCursos cursos={cursos} whatsapp={whatsapp} conFiltros={false} limite={3} />
-          </div>
+        </div>
+        <div className="mt-4">
+          <CarruselCursos cursos={cursos} whatsapp={whatsapp} />
         </div>
       </section>
 
@@ -188,10 +184,8 @@ export default async function PaginaInicio() {
             <div className="mancha -right-10 -top-16 h-64 w-64 bg-amber-300/60" />
             <div className="hero-puntos pointer-events-none absolute inset-0" />
             <div className="relative">
-              <h2 className="text-3xl font-extrabold sm:text-4xl">Te esperamos en LUCIDEN</h2>
-              <p className="mx-auto mt-3 max-w-xl text-white/85">
-                No necesitas registrarte: escríbenos o visítanos y te ayudamos a elegir el curso ideal.
-              </p>
+              <Texto mapa={mapa} seccion="inicio" clave="cta_titulo" as="h2" className="block text-3xl font-extrabold sm:text-4xl" />
+              <Texto mapa={mapa} seccion="inicio" clave="cta_texto" as="p" className="mx-auto mt-3 block max-w-xl text-white/85" />
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <Link href="/publico/contacto" className={clasesBoton("acento", "px-7 py-3.5 text-base")}>
                   Cómo contactarnos <IconoFlecha />

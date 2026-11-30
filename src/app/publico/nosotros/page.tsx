@@ -2,18 +2,19 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { CabeceraPagina } from "@/components/publico/CabeceraPagina";
 import { CarruselEquipo } from "@/components/publico/CarruselEquipo";
+import { Texto } from "@/components/publico/Texto";
+import { BotonAgregarMiembro, LapizMiembro } from "@/components/publico/EdicionEquipo";
 import { Revelar } from "@/components/publico/Revelar";
 import { IconoEstrella, IconoLibro, IconoUsuarios } from "@/components/ui/IconosEducativos";
 import { obtenerMapaContenido, textoDe } from "@/lib/contenido";
 import { iniciales, obtenerEquipoPublico, type MiembroEquipo } from "@/lib/equipo-publico";
-import { INSTITUCION } from "@/lib/institucion-demo";
 import { gradienteDe } from "@/lib/publico-util";
 
 export const metadata: Metadata = { title: "Nosotros — Instituto LUCIDEN" };
 
 function TarjetaPersona({ m, etiqueta }: { m: MiembroEquipo; etiqueta: string }) {
   return (
-    <div className="tarjeta-elevada flex h-full flex-col items-center gap-5 rounded-3xl border border-white bg-white p-7 text-center shadow-xl shadow-azul-medio/10 sm:flex-row sm:text-left">
+    <div className="tarjeta-elevada relative flex h-full flex-col items-center gap-5 rounded-3xl border border-white bg-white p-7 text-center shadow-xl shadow-azul-medio/10 sm:flex-row sm:text-left">
       {m.foto_url ? (
         <Image src={m.foto_url} alt={m.nombre} width={128} height={128} className="h-32 w-32 shrink-0 rounded-full object-cover ring-4 ring-sky-100" unoptimized />
       ) : (
@@ -21,6 +22,7 @@ function TarjetaPersona({ m, etiqueta }: { m: MiembroEquipo; etiqueta: string })
           {iniciales(m.nombre)}
         </span>
       )}
+      <LapizMiembro m={m} />
       <div>
         <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-800">{etiqueta}</span>
         <h3 className="mt-2 text-xl font-extrabold text-azul-oscuro">{m.nombre}</h3>
@@ -37,14 +39,17 @@ export default async function PaginaNosotros() {
   const secretaria = equipo.find((m) => m.tipo === "secretaria");
   const docentes = equipo.filter((m) => m.tipo === "docente");
   const logo = "/logo-luciden.png";
-  const textoNosotros = textoDe(mapa, "nosotros", "texto");
+  const valores = textoDe(mapa, "nosotros", "valores")
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
 
   return (
     <>
       <CabeceraPagina
         etiqueta="Quiénes somos"
         titulo="Nosotros"
-        descripcion="Conoce nuestra historia, lo que nos mueve y a las personas que hacen posible LUCIDEN."
+        descripcion={<Texto mapa={mapa} seccion="nosotros" clave="descripcion" />}
         icono={<IconoUsuarios className="h-8 w-8" />}
       />
 
@@ -61,15 +66,17 @@ export default async function PaginaNosotros() {
             <p className="text-sm font-bold uppercase tracking-widest text-azul-brillante">Instituto LUCIDEN</p>
             <h2 className="mt-1 text-3xl font-extrabold text-azul-oscuro sm:text-4xl">¿Quiénes somos?</h2>
             <div className="mt-3 h-1.5 w-20 rounded-full bg-gradient-to-r from-amber-400 to-azul-brillante" />
-            <p className="mt-5 text-base leading-relaxed text-gray-700">{INSTITUCION.quienesSomos}</p>
-            {textoNosotros && <p className="mt-3 text-base leading-relaxed text-gray-700">{textoNosotros}</p>}
-            <ul className="mt-5 flex flex-wrap gap-2">
-              {INSTITUCION.valores.map((v) => (
-                <li key={v} className="rounded-full bg-sky-100 px-4 py-1.5 text-sm font-bold text-azul-medio">
-                  {v}
-                </li>
-              ))}
-            </ul>
+            <Texto mapa={mapa} seccion="nosotros" clave="quienes_somos" as="p" className="mt-5 block text-base leading-relaxed text-gray-700" />
+            <Texto mapa={mapa} seccion="nosotros" clave="texto" as="p" className="mt-3 block text-base leading-relaxed text-gray-700" />
+            <Texto mapa={mapa} seccion="nosotros" clave="valores" as="div" className="mt-5">
+              <ul className="flex flex-wrap gap-2">
+                {valores.map((v) => (
+                  <li key={v} className="rounded-full bg-sky-100 px-4 py-1.5 text-sm font-bold text-azul-medio">
+                    {v}
+                  </li>
+                ))}
+              </ul>
+            </Texto>
           </Revelar>
         </div>
       </section>
@@ -83,7 +90,7 @@ export default async function PaginaNosotros() {
                 <IconoLibro className="h-7 w-7" />
               </span>
               <h2 className="mt-4 text-2xl font-extrabold">Misión</h2>
-              <p className="mt-2 leading-relaxed text-white/90">{INSTITUCION.mision}</p>
+              <Texto mapa={mapa} seccion="nosotros" clave="mision" as="p" className="mt-2 block leading-relaxed text-white/90" />
             </div>
           </Revelar>
           <Revelar retraso={120}>
@@ -92,7 +99,7 @@ export default async function PaginaNosotros() {
                 <IconoEstrella className="h-7 w-7" />
               </span>
               <h2 className="mt-4 text-2xl font-extrabold">Visión</h2>
-              <p className="mt-2 leading-relaxed text-white/95">{INSTITUCION.vision}</p>
+              <Texto mapa={mapa} seccion="nosotros" clave="vision" as="p" className="mt-2 block leading-relaxed text-white/95" />
             </div>
           </Revelar>
         </div>
@@ -135,6 +142,7 @@ export default async function PaginaNosotros() {
           <div className="mt-4">
             <CarruselEquipo docentes={docentes} />
           </div>
+          <BotonAgregarMiembro />
         </section>
       )}
     </>

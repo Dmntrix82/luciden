@@ -20,6 +20,7 @@ export default async function LayoutSecretaria({ children }: { children: React.R
     { href: "/secretaria/estudiantes", etiqueta: "Estudiantes", icono: <IconoBirrete className="h-4 w-4" /> },
     { href: "/secretaria/cursos", etiqueta: "Cursos", icono: <IconoCalendario className="h-4 w-4" /> },
     { href: "/secretaria/docentes", etiqueta: "Docentes", icono: <IconoLibro className="h-4 w-4" /> },
+    { href: "/secretaria/planificacion", etiqueta: "Planificación de Horarios", icono: <IconoCalendario className="h-4 w-4" /> },
     {
       href: "/secretaria/solicitudes",
       etiqueta: "Solicitudes",

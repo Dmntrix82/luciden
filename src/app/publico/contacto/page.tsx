@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { CabeceraPagina } from "@/components/publico/CabeceraPagina";
 import { RedesSociales } from "@/components/publico/RedesSociales";
 import { Revelar } from "@/components/publico/Revelar";
+import { Texto } from "@/components/publico/Texto";
+import { BloqueEditable, type CampoEditor } from "@/components/publico/EdicionSitio";
 import {
+  IconoBolsa,
   IconoFacebook,
   IconoInstagram,
   IconoReloj,
@@ -12,53 +15,119 @@ import {
   IconoUbicacion,
   IconoWhatsApp,
 } from "@/components/ui/IconosEducativos";
-import { obtenerMapaContenido, textoDe } from "@/lib/contenido";
+import { campoEditable } from "@/lib/contenido-config";
+import { obtenerMapaContenido, textoDe, visibleDe } from "@/lib/contenido";
 import { enlaceWhatsApp } from "@/lib/whatsapp";
 
 export const metadata: Metadata = { title: "Contacto — Instituto LUCIDEN" };
 
+/** Ficha de edición de un dato de contacto: valor actual y texto original (para «volver al original»). */
+function campo(mapa: Record<string, Record<string, string>>, clave: string): CampoEditor {
+  const c = campoEditable("contacto", clave)!;
+  const guardado = mapa["contacto"]?.[clave] ?? "";
+  return { clave, etiqueta: c.etiqueta, valor: guardado, tipo: c.tipo, multilinea: c.multilinea, original: c.porDefecto };
+}
+
 export default async function PaginaContacto() {
   const mapa = await obtenerMapaContenido();
-  const direccion = textoDe(mapa, "contacto", "direccion");
-  const telefono = textoDe(mapa, "contacto", "telefono");
-  const whatsapp = textoDe(mapa, "contacto", "whatsapp");
-  const email = textoDe(mapa, "contacto", "email");
-  const horario = textoDe(mapa, "contacto", "horario");
-  const facebook = textoDe(mapa, "contacto", "facebook");
-  const instagram = textoDe(mapa, "contacto", "instagram");
-  const tiktok = textoDe(mapa, "contacto", "tiktok");
+  const v = (clave: string) => textoDe(mapa, "contacto", clave);
+  const on = (clave: string) => visibleDe(mapa, "contacto", clave);
 
-  const enlaceWa = whatsapp ? enlaceWhatsApp(whatsapp, "Hola, quisiera información sobre el Instituto LUCIDEN.") : null;
+  const direccion = v("direccion");
+  const telefono = v("telefono");
+  const whatsapp = v("whatsapp");
+  const email = v("email");
+  const horario = v("horario");
+  const catalogo = v("catalogo");
+  const mapaEnlace = v("mapa_enlace");
+  const ubicacion = v("mapa_ubicacion") || direccion;
   const soloNumeros = telefono.replace(/[^\d+]/g, "");
 
   const botones = [
-    { href: enlaceWa, Icono: IconoWhatsApp, titulo: "WhatsApp", texto: whatsapp, fondo: "from-[#25D366] to-emerald-600", sombra: "shadow-emerald-500/30" },
-    { href: soloNumeros ? `tel:${soloNumeros}` : null, Icono: IconoTelefono, titulo: "Llámanos", texto: telefono, fondo: "from-sky-400 to-azul-brillante", sombra: "shadow-azul-brillante/30" },
-    { href: email ? `mailto:${email}` : null, Icono: IconoSobre, titulo: "Correo", texto: email, fondo: "from-violet-400 to-indigo-600", sombra: "shadow-indigo-500/30" },
-    { href: facebook || null, Icono: IconoFacebook, titulo: "Facebook", texto: "Síguenos", fondo: "from-[#1877F2] to-blue-700", sombra: "shadow-blue-600/30" },
-    { href: instagram || null, Icono: IconoInstagram, titulo: "Instagram", texto: "Mira nuestras fotos", fondo: "from-fuchsia-500 via-pink-500 to-orange-400", sombra: "shadow-pink-500/30" },
-    { href: tiktok || null, Icono: IconoTikTok, titulo: "TikTok", texto: "Nuestros videos", fondo: "from-slate-700 to-black", sombra: "shadow-slate-900/30" },
-  ].filter((b) => b.href);
+    {
+      clave: "whatsapp",
+      titulo: "WhatsApp",
+      texto: whatsapp,
+      href: whatsapp ? enlaceWhatsApp(whatsapp, "Hola, quisiera información sobre el Instituto LUCIDEN.") : null,
+      Icono: IconoWhatsApp,
+      fondo: "from-[#25D366] to-emerald-600",
+      sombra: "shadow-emerald-500/30",
+    },
+    {
+      clave: "catalogo",
+      titulo: "Catálogo de cursos",
+      texto: "Mira los cursos y precios en WhatsApp",
+      href: catalogo || null,
+      Icono: IconoBolsa,
+      fondo: "from-teal-400 to-emerald-700",
+      sombra: "shadow-teal-600/30",
+    },
+    {
+      clave: "telefono",
+      titulo: "Llámanos",
+      texto: telefono,
+      href: soloNumeros ? `tel:${soloNumeros}` : null,
+      Icono: IconoTelefono,
+      fondo: "from-sky-400 to-azul-brillante",
+      sombra: "shadow-azul-brillante/30",
+    },
+    {
+      clave: "email",
+      titulo: "Correo",
+      texto: email,
+      href: email ? `mailto:${email}` : null,
+      Icono: IconoSobre,
+      fondo: "from-violet-400 to-indigo-600",
+      sombra: "shadow-indigo-500/30",
+    },
+    {
+      clave: "facebook",
+      titulo: "Facebook",
+      texto: "Síguenos",
+      href: v("facebook") || null,
+      Icono: IconoFacebook,
+      fondo: "from-[#1877F2] to-blue-700",
+      sombra: "shadow-blue-600/30",
+    },
+    {
+      clave: "instagram",
+      titulo: "Instagram",
+      texto: "Mira nuestras fotos",
+      href: v("instagram") || null,
+      Icono: IconoInstagram,
+      fondo: "from-fuchsia-500 via-pink-500 to-orange-400",
+      sombra: "shadow-pink-500/30",
+    },
+    {
+      clave: "tiktok",
+      titulo: "TikTok",
+      texto: "Nuestros videos",
+      href: v("tiktok") || null,
+      Icono: IconoTikTok,
+      fondo: "from-slate-700 to-black",
+      sombra: "shadow-slate-900/30",
+    },
+  ];
+
+  const mapaVisible = on("mapa_enlace") && !!ubicacion;
 
   return (
     <>
       <CabeceraPagina
         etiqueta="Estamos para ayudarte"
         titulo="Contacto"
-        descripcion="No necesitas registrarte: escríbenos, llámanos o visítanos y te orientamos para elegir el curso ideal."
+        descripcion={<Texto mapa={mapa} seccion="contacto" clave="descripcion" />}
         icono={<IconoWhatsApp className="h-8 w-8" />}
       />
 
-      <section className="mx-auto max-w-6xl px-4 pb-6 pt-6">
-        {botones.length === 0 ? (
-          <p className="rounded-2xl bg-sky-50 p-8 text-center text-gray-500">Información de contacto próximamente.</p>
-        ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {botones.map(({ href, Icono, titulo, texto, fondo, sombra }, i) => (
-              <Revelar key={titulo} retraso={i * 70}>
+      <section className="mx-auto max-w-6xl px-4 pb-6 pt-8">
+        <div className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+          {botones.map(({ clave, titulo, texto, href, Icono, fondo, sombra }, i) => (
+            <Revelar key={clave} retraso={i * 70}>
+              <BloqueEditable seccion="contacto" clave={clave} titulo={titulo} campos={[campo(mapa, clave)]} visible={on(clave)} tieneDato={!!href}>
                 <a
-                  href={href!}
-                  target={href!.startsWith("http") ? "_blank" : undefined}
+                  href={href ?? "#"}
+                  target={href?.startsWith("http") ? "_blank" : undefined}
                   rel="noopener noreferrer"
                   className={`tarjeta-elevada group flex items-center gap-4 rounded-2xl bg-gradient-to-br p-5 text-white shadow-xl ${fondo} ${sombra}`}
                 >
@@ -70,58 +139,76 @@ export default async function PaginaContacto() {
                     <span className="block truncate text-sm text-white/90">{texto}</span>
                   </span>
                 </a>
-              </Revelar>
-            ))}
-          </div>
-        )}
+              </BloqueEditable>
+            </Revelar>
+          ))}
+        </div>
       </section>
 
       {/* ===== UBICACIÓN ===== */}
       <section className="mx-auto max-w-6xl px-4 py-12">
-        <div className="grid gap-6 lg:grid-cols-[1fr_1.6fr]">
-          <div className="flex flex-col gap-4">
-            {[
-              { Icono: IconoUbicacion, titulo: "Dónde estamos", valor: direccion, color: "from-sky-400 to-azul-brillante" },
-              { Icono: IconoReloj, titulo: "Horario de atención", valor: horario, color: "from-amber-300 to-orange-500" },
-            ]
-              .filter((d) => d.valor)
-              .map(({ Icono, titulo, valor, color }, i) => (
-                <Revelar key={titulo} retraso={i * 100}>
-                  <div className="flex items-start gap-4 rounded-2xl border border-white bg-white p-5 shadow-lg shadow-azul-medio/10">
-                    <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${color} text-white shadow-lg`}>
-                      <Icono className="h-6 w-6" />
-                    </span>
-                    <div>
-                      <p className="text-sm font-bold text-gray-500">{titulo}</p>
-                      <p className="font-semibold text-azul-oscuro">{valor}</p>
-                    </div>
+        <div className="grid gap-7 lg:grid-cols-[1fr_1.6fr]">
+          <div className="flex flex-col gap-7">
+            <Revelar>
+              <BloqueEditable seccion="contacto" clave="direccion" titulo="Dirección" campos={[campo(mapa, "direccion")]} visible={on("direccion")} tieneDato={!!direccion}>
+                <div className="flex items-start gap-4 rounded-2xl border border-white bg-white p-5 shadow-lg shadow-azul-medio/10">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-400 to-azul-brillante text-white shadow-lg">
+                    <IconoUbicacion className="h-6 w-6" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold text-gray-500">Dónde estamos</p>
+                    <p className="font-semibold text-azul-oscuro">{direccion}</p>
                   </div>
-                </Revelar>
-              ))}
-            {direccion && (
-              <Revelar retraso={200}>
+                </div>
+              </BloqueEditable>
+            </Revelar>
+
+            <Revelar retraso={100}>
+              <BloqueEditable seccion="contacto" clave="horario" titulo="Horario de atención" campos={[campo(mapa, "horario")]} visible={on("horario")} tieneDato={!!horario}>
+                <div className="flex items-start gap-4 rounded-2xl border border-white bg-white p-5 shadow-lg shadow-azul-medio/10">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-orange-500 text-white shadow-lg">
+                    <IconoReloj className="h-6 w-6" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-bold text-gray-500">Horario de atención</p>
+                    <p className="whitespace-pre-line font-semibold text-azul-oscuro">{horario}</p>
+                  </div>
+                </div>
+              </BloqueEditable>
+            </Revelar>
+
+            <Revelar retraso={200}>
+              <BloqueEditable
+                seccion="contacto"
+                clave="mapa_enlace"
+                titulo="Mapa y «Cómo llegar»"
+                campos={[campo(mapa, "mapa_enlace"), campo(mapa, "mapa_ubicacion")]}
+                visible={on("mapa_enlace")}
+                tieneDato={!!(mapaEnlace || ubicacion)}
+              >
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}`}
+                  href={mapaEnlace || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ubicacion)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-400 px-5 py-3 font-bold text-azul-oscuro shadow-lg shadow-amber-400/30 transition-all hover:-translate-y-0.5 active:scale-95"
                 >
                   <IconoUbicacion className="h-5 w-5" /> Cómo llegar (Google Maps)
                 </a>
-              </Revelar>
-            )}
+              </BloqueEditable>
+            </Revelar>
+
             <Revelar retraso={250}>
               <p className="mb-2 text-sm font-bold text-gray-500">Síguenos en redes</p>
               <RedesSociales mapa={mapa} />
             </Revelar>
           </div>
 
-          {direccion && (
+          {mapaVisible && (
             <Revelar retraso={120}>
               <div className="h-full min-h-80 overflow-hidden rounded-3xl border-4 border-white shadow-xl shadow-azul-medio/15">
                 <iframe
                   title="Ubicación del instituto en Google Maps"
-                  src={`https://www.google.com/maps?q=${encodeURIComponent(direccion)}&output=embed`}
+                  src={`https://www.google.com/maps?q=${encodeURIComponent(ubicacion)}&z=17&output=embed`}
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
                   className="h-full min-h-80 w-full border-0"

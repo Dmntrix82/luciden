@@ -11,6 +11,9 @@ delete from public.estudiantes where es_demo;
 delete from public.cursos where es_demo;
 delete from public.docentes where es_demo;
 
+-- Horarios de ejemplo (sus aulas, cursos y clases se borran en cascada)
+delete from public.horarios_planificaciones where es_demo;
+
 -- El historial registra sus propios borrados; se limpia al final.
 delete from public.historial_cambios
 where tabla_modificada in ('estudiantes', 'cursos', 'docentes', 'pagos', 'calificaciones', 'asistencias', 'asistencia_docentes');

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
+import { InterruptorEdicion } from "@/components/publico/EdicionSitio";
 
 /**
  * Flecha para que el personal regrese a su panel. Solo aparece si se entró desde un panel
@@ -58,9 +59,14 @@ export function BarraVolverPanel() {
         >
           <span aria-hidden>←</span> {destino.texto}
         </Link>
-        <span className="hidden text-white/70 sm:inline">
-          {ruta?.startsWith("/asistencia") ? "Así ven la pantalla los docentes" : "Así ven la página las familias"}
-        </span>
+        {ruta?.startsWith("/asistencia") ? (
+          <span className="hidden text-white/70 sm:inline">Así ven la pantalla los docentes</span>
+        ) : (
+          <span className="flex items-center gap-3">
+            <span className="hidden text-white/70 lg:inline">Así ven la página las familias</span>
+            <InterruptorEdicion />
+          </span>
+        )}
       </div>
     </div>
   );

@@ -56,6 +56,50 @@ export type ListaAsistencia = {
   created_at: string;
 };
 
+export type EstadoPlanificacion = "borrador" | "planificacion" | "vigente" | "archivado";
+
+export type HorarioPlanificacion = {
+  id: string;
+  nombre: string;
+  periodo: string | null;
+  notas: string | null;
+  estado: EstadoPlanificacion;
+  es_demo: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type HorarioAula = {
+  id: string;
+  planificacion_id: string;
+  nombre: string;
+  orden: number;
+  created_at: string;
+};
+
+export type HorarioCurso = {
+  id: string;
+  planificacion_id: string;
+  nombre: string;
+  duracion_min: number;
+  color: string;
+  grupo: string | null;
+  docente_id: string | null;
+  orden: number;
+  created_at: string;
+};
+
+export type HorarioBloque = {
+  id: string;
+  planificacion_id: string;
+  curso_id: string;
+  aula_id: string;
+  dia: number;
+  inicio_min: number;
+  created_at: string;
+};
+
 export type IntentoLogin = {
   clave: string;
   intentos: number;
@@ -321,6 +365,26 @@ export type Database = {
         ListaAsistencia,
         Pick<ListaAsistencia, "curso_id" | "fecha"> & Partial<Pick<ListaAsistencia, "id" | "creada_por">>,
         Partial<Omit<ListaAsistencia, "id" | "created_at">>
+      >;
+      horarios_planificaciones: Tabla<
+        HorarioPlanificacion,
+        Pick<HorarioPlanificacion, "nombre"> & Partial<Omit<HorarioPlanificacion, "nombre" | "created_at" | "updated_at">>,
+        Partial<Omit<HorarioPlanificacion, "id" | "created_at" | "updated_at">>
+      >;
+      horarios_aulas: Tabla<
+        HorarioAula,
+        Pick<HorarioAula, "planificacion_id" | "nombre"> & Partial<Pick<HorarioAula, "id" | "orden">>,
+        Partial<Omit<HorarioAula, "id" | "created_at">>
+      >;
+      horarios_cursos: Tabla<
+        HorarioCurso,
+        Pick<HorarioCurso, "planificacion_id" | "nombre" | "duracion_min" | "color"> & Partial<Pick<HorarioCurso, "id" | "grupo" | "docente_id" | "orden">>,
+        Partial<Omit<HorarioCurso, "id" | "created_at">>
+      >;
+      horarios_bloques: Tabla<
+        HorarioBloque,
+        Pick<HorarioBloque, "planificacion_id" | "curso_id" | "aula_id" | "dia" | "inicio_min"> & Partial<Pick<HorarioBloque, "id">>,
+        Partial<Omit<HorarioBloque, "id" | "created_at">>
       >;
       intentos_login: Tabla<
         IntentoLogin,

@@ -16,9 +16,9 @@ export async function actualizarPerfilPropio(
   const nombreCompleto = String(formData.get("nombre_completo") ?? "").trim();
   const nombreUsuario = String(formData.get("nombre_usuario") ?? "").trim();
 
-  if (!nombreCompleto) return { error: "El nombre completo es obligatorio." };
+  if (!nombreCompleto) return { error: "El nombre completo es obligatorio.", campo: "nombre_completo" };
   if (!REGEX_USUARIO.test(nombreUsuario)) {
-    return { error: "El nombre de usuario debe tener entre 3 y 40 caracteres (letras, números, punto o guion bajo)." };
+    return { error: "El nombre de usuario debe tener entre 3 y 40 caracteres (letras, números, punto o guion bajo).", campo: "nombre_usuario" };
   }
 
   const supabase = await crearClienteServidor();
@@ -31,7 +31,7 @@ export async function actualizarPerfilPropio(
 
   if (actual?.nombre_usuario !== nombreUsuario) {
     const { data: disponible } = await supabase.rpc("nombre_usuario_disponible", { nombre: nombreUsuario });
-    if (!disponible) return { error: "Ese nombre de usuario ya está en uso." };
+    if (!disponible) return { error: "Ese nombre de usuario ya está en uso.", campo: "nombre_usuario" };
   }
 
   const { error } = await supabase
@@ -85,7 +85,7 @@ export async function cambiarContrasenaPropia(
   formData: FormData
 ): Promise<EstadoFormulario> {
   const nueva = String(formData.get("password") ?? "");
-  if (nueva.length < 8) return { error: "La contraseña debe tener al menos 8 caracteres." };
+  if (nueva.length < 8 || nueva.length > 72) return { error: "La contraseña debe tener entre 8 y 72 caracteres.", campo: "password" };
 
   const supabase = await crearClienteServidor();
   const { error } = await supabase.auth.updateUser({ password: nueva });
@@ -99,7 +99,7 @@ export async function cambiarCorreoPropio(
   formData: FormData
 ): Promise<EstadoFormulario> {
   const nuevo = String(formData.get("email") ?? "").trim();
-  if (!REGEX_EMAIL.test(nuevo)) return { error: "El correo electrónico no es válido." };
+  if (!REGEX_EMAIL.test(nuevo)) return { error: "El correo electrónico no es válido.", campo: "email" };
 
   const supabase = await crearClienteServidor();
   const { error } = await supabase.auth.updateUser({ email: nuevo });

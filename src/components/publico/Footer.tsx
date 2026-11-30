@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { MapaContenido } from "@/lib/contenido";
-import { textoDe } from "@/lib/contenido";
+import { datoVisible } from "@/lib/contenido";
 import { Logo } from "@/components/ui/Logo";
 import { ENLACES_PUBLICOS } from "@/lib/enlaces-publicos";
 import { RedesSociales } from "@/components/publico/RedesSociales";
+import { Texto } from "@/components/publico/Texto";
 
 export function Footer({ mapa }: { mapa: MapaContenido }) {
   return (
@@ -12,9 +13,7 @@ export function Footer({ mapa }: { mapa: MapaContenido }) {
       <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-3">
         <div>
           <Logo tamano="md" conSlogan claro />
-          <p className="mt-4 text-sm leading-relaxed text-white/75">
-            Formando estudiantes con dedicación, acompañamiento cercano y excelencia académica.
-          </p>
+          <Texto mapa={mapa} seccion="footer" clave="descripcion" as="p" className="mt-4 block text-sm leading-relaxed text-white/75" />
         </div>
         <div>
           <h2 className="text-lg font-bold">Explora</h2>
@@ -33,8 +32,8 @@ export function Footer({ mapa }: { mapa: MapaContenido }) {
           <div className="mt-3">
             <RedesSociales mapa={mapa} oscuro />
           </div>
-          {textoDe(mapa, "contacto", "horario") && (
-            <p className="mt-4 text-sm text-white/75">{textoDe(mapa, "contacto", "horario")}</p>
+          {datoVisible(mapa, "contacto", "horario") && (
+            <p className="mt-4 text-sm text-white/75">{datoVisible(mapa, "contacto", "horario")}</p>
           )}
         </div>
       </div>
