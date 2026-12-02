@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { PALETA, colorLibre, textoDuracion } from "@/lib/horarios";
+import { PALETA, colorLibre, formatoHora, parseHora, textoDuracion } from "@/lib/horarios";
 import { FichaPuzzle } from "@/components/planificacion/FichaPuzzle";
 import type { HorarioCurso } from "@/types/database";
 
 export interface DatosCursoPlan {
   nombre: string;
   duracion_min: number;
+  /** Solo al editar una ficha colocada en el horario. */
+  inicio_min?: number;
   color: string;
   grupo: string;
   docente_id: string | null;
@@ -20,6 +22,9 @@ const clase =
 /** Ventana para agregar o editar un curso de la planificación (nombre, duración, color, grupo y docente). */
 export function FormularioCursoPlan({
   inicial,
+  duracionInicial,
+  inicioInicial,
+  soloEstaFicha = false,
   cursos,
   docentes,
   guardando,
@@ -29,6 +34,12 @@ export function FormularioCursoPlan({
 }: {
   /** Curso que se edita (o null para uno nuevo). */
   inicial: HorarioCurso | null;
+  /** Duración con la que abre (la de una ficha concreta del horario). */
+  duracionInicial?: number;
+  /** Hora de inicio (minutos) de la ficha colocada que se edita. */
+  inicioInicial?: number;
+  /** Si es true, el cambio de duración solo afecta a la ficha tocada. */
+  soloEstaFicha?: boolean;
   /** Todos los cursos de la planificación (para saber qué colores ya están usados). */
   cursos: HorarioCurso[];
   docentes: { id: string; nombre: string }[];
@@ -40,9 +51,10 @@ export function FormularioCursoPlan({
   const usados = new Map(cursos.filter((c) => c.id !== inicial?.id).map((c) => [c.color.toLowerCase(), c.nombre]));
   const [nombre, setNombre] = useState(inicial?.nombre ?? "");
   const [grupo, setGrupo] = useState(inicial?.grupo ?? "");
-  const [horas, setHoras] = useState(String(Math.floor((inicial?.duracion_min ?? 120) / 60)));
-  const [minutos, setMinutos] = useState(String((inicial?.duracion_min ?? 120) % 60));
+  const [horas, setHoras] = useState(String(Math.floor((duracionInicial ?? inicial?.duracion_min ?? 120) / 60)));
+  const [minutos, setMinutos] = useState(String((duracionInicial ?? inicial?.duracion_min ?? 120) % 60));
   const [color, setColor] = useState(inicial?.color ?? colorLibre(cursos.map((c) => c.color)) ?? PALETA[0].hex);
+  const [inicio, setInicio] = useState(inicioInicial !== undefined ? formatoHora(inicioInicial) : "");
   const [docente, setDocente] = useState(inicial?.docente_id ?? "");
 
   useEffect(() => {
@@ -76,8 +88,15 @@ export function FormularioCursoPlan({
             <input value={grupo} onChange={(e) => setGrupo(e.target.value)} placeholder="Ej. 4to, 5to y 6to de secundaria" className={clase} />
           </label>
 
+          {inicioInicial !== undefined && (
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-bold text-gray-700">Hora de inicio de esta ficha</span>
+              <input type="time" step={900} value={inicio} onChange={(e) => setInicio(e.target.value)} className={`${clase} !w-40`} />
+            </label>
+          )}
+
           <div>
-            <p className="mb-1.5 text-sm font-bold text-gray-700">Duración de cada clase</p>
+            <p className="mb-1.5 text-sm font-bold text-gray-700">{soloEstaFicha ? "Duración de ESTA ficha (las demás no cambian)" : "Duración de cada clase"}</p>
             <div className="flex items-center gap-2">
               <input type="number" min={0} max={12} inputMode="numeric" value={horas} onChange={(e) => setHoras(e.target.value)} className={`${clase} !w-20 text-center`} aria-label="Horas" />
               <span className="text-sm font-semibold text-gray-600">h</span>
@@ -156,7 +175,7 @@ export function FormularioCursoPlan({
             <button
               type="button"
               disabled={guardando || !nombre.trim() || duracion < 15 || !!colorUsado}
-              onClick={() => alGuardar({ nombre, duracion_min: duracion, color, grupo, docente_id: docente || null })}
+              onClick={() => alGuardar({ nombre, duracion_min: duracion, inicio_min: inicioInicial !== undefined ? (parseHora(inicio) ?? inicioInicial) : undefined, color, grupo, docente_id: docente || null })}
               className="flex-1 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-base font-extrabold text-white shadow-lg shadow-emerald-500/30 transition-all hover:-translate-y-0.5 active:scale-[0.98] disabled:bg-none disabled:bg-gray-300 disabled:shadow-none"
             >
               {guardando ? "Guardando…" : inicial ? "💾 Guardar cambios" : "➕ Agregar curso"}

@@ -23,19 +23,19 @@ export function FichaPuzzle({
   return (
     <div
       className={`relative rounded-xl ${className}`}
-      style={{ background: fondo, border: `2px solid ${borde}`, color: "#0f1b4d", ...style }}
+      style={{ background: fondo, borderWidth: 2, borderStyle: "solid", borderColor: borde, color: "#0f1b4d", ...style }}
     >
       {pestana === "arriba" ? (
         <span
           aria-hidden
           className="absolute left-1/2 z-10 h-4 w-6 -translate-x-1/2 rounded-t-full"
-          style={{ top: -15, background: fondo, border: `2px solid ${borde}`, borderBottom: "none" }}
+          style={{ top: -15, background: fondo, borderStyle: "solid", borderColor: borde, borderWidth: "2px 2px 0 2px" }}
         />
       ) : (
         <span
           aria-hidden
           className="absolute top-1/2 z-10 h-6 w-4 -translate-y-1/2 rounded-l-full"
-          style={{ left: -15, background: fondo, border: `2px solid ${borde}`, borderRight: "none" }}
+          style={{ left: -15, background: fondo, borderStyle: "solid", borderColor: borde, borderWidth: "2px 0 2px 2px" }}
         />
       )}
       {children}

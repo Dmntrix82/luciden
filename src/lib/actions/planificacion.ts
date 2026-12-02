@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
-import { AULAS_POR_DEFECTO, PALETA, bloqueQueChoca } from "@/lib/horarios";
+import { AULAS_POR_DEFECTO, PALETA, bloqueQueChoca, duracionDe } from "@/lib/horarios";
 import type { EstadoPlanificacion, HorarioAula, HorarioBloque, HorarioCurso } from "@/types/database";
 
 type Cliente = Awaited<ReturnType<typeof crearClienteServidor>>;
@@ -57,7 +57,10 @@ export async function crearPlanificacion(datos: { nombre: string; periodo: strin
     .insert({ nombre, periodo: texto(datos.periodo, 90) || null, estado: "borrador" })
     .select("id")
     .single();
-  if (error || !plan) return { error: "No se pudo crear la planificación." };
+  if (error || !plan) {
+    console.error("[planificacion] crear:", error);
+    return { error: `No se pudo crear la planificación${error ? `: ${error.message}` : ""}` };
+  }
 
   if (!datos.base) {
     await c.supabase
@@ -93,8 +96,8 @@ export async function crearPlanificacion(datos: { nombre: string; periodo: strin
     if (nuevo) mapaCursos.set(cu.id, nuevo.id);
   }
   const filas = (bloques ?? [])
-    .map((b) => ({ planificacion_id: plan.id, curso_id: mapaCursos.get(b.curso_id), aula_id: mapaAulas.get(b.aula_id), dia: b.dia, inicio_min: b.inicio_min }))
-    .filter((f): f is { planificacion_id: string; curso_id: string; aula_id: string; dia: number; inicio_min: number } => !!f.curso_id && !!f.aula_id);
+    .map((b) => ({ planificacion_id: plan.id, curso_id: mapaCursos.get(b.curso_id), aula_id: mapaAulas.get(b.aula_id), dia: b.dia, inicio_min: b.inicio_min, duracion_min: b.duracion_min }))
+    .filter((f): f is { planificacion_id: string; curso_id: string; aula_id: string; dia: number; inicio_min: number; duracion_min: number | null } => !!f.curso_id && !!f.aula_id);
   if (filas.length > 0) await c.supabase.from("horarios_bloques").insert(filas);
 
   refrescar();
@@ -244,7 +247,7 @@ export async function actualizarCursoPlan(planId: string, cursoId: string, datos
   const actual = mapa.get(cursoId);
   if (!actual) return { error: "No se encontró el curso." };
   mapa.set(cursoId, { ...actual, duracion_min: v.fila.duracion_min });
-  for (const b of (bloques ?? []).filter((x) => x.curso_id === cursoId)) {
+  for (const b of (bloques ?? []).filter((x) => x.curso_id === cursoId && x.duracion_min === null)) {
     const choque = bloqueQueChoca(bloques ?? [], mapa, b, v.fila.duracion_min, b.id);
     if (choque) return { error: "Con esa duración, el curso se pisaría con otra clase del horario. Mueve primero la otra clase." };
     if (b.inicio_min + v.fila.duracion_min > 24 * 60) return { error: "Con esa duración una clase pasaría de la medianoche." };
@@ -314,7 +317,7 @@ export async function crearBloques(
       const otro = cursos.get(choque.curso_id)?.nombre ?? "otra clase";
       return { error: `Ese espacio ya está ocupado por «${otro}».` };
     }
-    acumulados.push({ id: `nuevo-${nuevos.length}`, created_at: "", ...it, planificacion_id: planId });
+    acumulados.push({ id: `nuevo-${nuevos.length}`, created_at: "", duracion_min: null, ...it, planificacion_id: planId });
     nuevos.push({ planificacion_id: planId, ...it });
   }
 
@@ -339,13 +342,38 @@ export async function moverBloque(
   const curso = actual ? cursos.get(actual.curso_id) : null;
   if (!actual || !curso) return { error: "No se encontró esa clase." };
   if (!aulas.has(donde.aula_id)) return { error: "El aula no existe en este horario." };
-  const invalido = ubicacionValida(donde.inicio_min, donde.dia, curso.duracion_min);
+  const dur = duracionDe(actual, curso);
+  const invalido = ubicacionValida(donde.inicio_min, donde.dia, dur);
   if (invalido) return { error: invalido };
-  const choque = bloqueQueChoca(bloques, cursos, donde, curso.duracion_min, bloqueId);
+  const choque = bloqueQueChoca(bloques, cursos, donde, dur, bloqueId);
   if (choque) return { error: `Ese espacio ya está ocupado por «${cursos.get(choque.curso_id)?.nombre ?? "otra clase"}».` };
 
   const { data, error } = await c.supabase.from("horarios_bloques").update(donde).eq("id", bloqueId).eq("planificacion_id", planId).select("*").single();
   if (error || !data) return { error: "No se pudo mover la clase." };
+  refrescar(planId);
+  return { bloque: data };
+}
+
+/** Cambia cuánto dura UNA clase ya colocada (null = vuelve a la duración del curso). */
+export async function cambiarDuracionBloque(planId: string, bloqueId: string, minutos: number | null): Promise<Resultado<{ bloque: HorarioBloque }>> {
+  const c = await contexto();
+  if (!c.ok) return { error: c.error };
+  const bloqueo = await planModificable(c.supabase, planId);
+  if (bloqueo) return { error: bloqueo };
+  if (minutos !== null && (!Number.isInteger(minutos) || minutos < 15 || minutos > 720 || minutos % 15 !== 0)) return { error: "Duración no válida." };
+
+  const { bloques, cursos } = await datosDelPlan(c.supabase, planId);
+  const actual = bloques.find((b) => b.id === bloqueId);
+  const curso = actual ? cursos.get(actual.curso_id) : null;
+  if (!actual || !curso) return { error: "No se encontró esa clase." };
+  const dur = minutos ?? curso.duracion_min;
+  const invalido = ubicacionValida(actual.inicio_min, actual.dia, dur);
+  if (invalido) return { error: invalido };
+  const choque = bloqueQueChoca(bloques, cursos, actual, dur, bloqueId);
+  if (choque) return { error: `Con esa duración se pisaría con «${cursos.get(choque.curso_id)?.nombre ?? "otra clase"}».` };
+
+  const { data, error } = await c.supabase.from("horarios_bloques").update({ duracion_min: minutos }).eq("id", bloqueId).eq("planificacion_id", planId).select("*").single();
+  if (error || !data) return { error: "No se pudo cambiar la duración." };
   refrescar(planId);
   return { bloque: data };
 }

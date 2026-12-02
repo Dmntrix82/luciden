@@ -2,9 +2,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { BotonImprimir } from "@/components/planificacion/BotonImprimir";
-import { DIAS_HORARIO, GRILLA_FIN, GRILLA_INICIO, bordeFicha, fondoFicha, formatoHora, textoDuracion } from "@/lib/horarios";
+import { DIAS_HORARIO, GRILLA_FIN, GRILLA_INICIO, bordeFicha, duracionDe, fondoFicha, formatoHora, textoDuracion } from "@/lib/horarios";
 
-export const metadata: Metadata = { title: "Horario — imprimir", robots: { index: false } };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await crearClienteServidor();
+  const { data } = await supabase.from("horarios_planificaciones").select("nombre").eq("id", id).maybeSingle();
+  // El título es el nombre sugerido al guardar como PDF
+  return { title: data?.nombre ?? "Horario", robots: { index: false } };
+}
 
 const TOTAL = GRILLA_FIN - GRILLA_INICIO;
 const HORAS = Array.from({ length: TOTAL / 60 + 1 }, (_, i) => GRILLA_INICIO / 60 + i);
@@ -18,6 +24,7 @@ export default async function PaginaImprimirHorario({ params, searchParams }: { 
   const { id } = await params;
   const { vista } = await searchParams;
   const porDias = vista === "dias";
+  const completo = vista === "completo";
   const supabase = await crearClienteServidor();
   const [{ data: plan }, { data: aulas }, { data: cursos }, { data: bloques }] = await Promise.all([
     supabase.from("horarios_planificaciones").select("*").eq("id", id).maybeSingle(),
@@ -26,10 +33,20 @@ export default async function PaginaImprimirHorario({ params, searchParams }: { 
     supabase.from("horarios_bloques").select("*").eq("planificacion_id", id),
   ]);
   if (!plan) notFound();
+  const { data: docs } = await supabase.from("docentes").select("id, nombres");
+  const nombresDocentes = new Map((docs ?? []).map((d) => [d.id, d.nombres]));
 
   const mapa = new Map((cursos ?? []).map((c) => [c.id, c]));
   // Cada hoja: columnas con su etiqueta y sus bloques
-  const hojas = porDias
+  type Col = { etiqueta: string; sub?: string; nuevoDia?: boolean; bloques: NonNullable<typeof bloques> };
+  const hojas: { titulo: string; columnas: Col[] }[] = completo
+    ? [
+        {
+          titulo: "Todos los días y aulas",
+          columnas: DIAS_HORARIO.flatMap((d) => (aulas ?? []).map((a, i) => ({ etiqueta: a.nombre, sub: d.corto, nuevoDia: i === 0, bloques: (bloques ?? []).filter((b) => b.dia === d.valor && b.aula_id === a.id) }))),
+        },
+      ]
+    : porDias
     ? DIAS_HORARIO.map((d) => ({
         titulo: d.largo,
         columnas: (aulas ?? []).map((a) => ({ etiqueta: a.nombre, bloques: (bloques ?? []).filter((b) => b.dia === d.valor && b.aula_id === a.id) })),
@@ -72,7 +89,8 @@ export default async function PaginaImprimirHorario({ params, searchParams }: { 
             <div className="grid" style={{ gridTemplateColumns: `34px repeat(${h.columnas.length}, 1fr)` }}>
               <div />
               {h.columnas.map((c) => (
-                <div key={c.etiqueta} className="border-l border-slate-300 bg-sky-100 py-1 text-center text-[11px] font-extrabold text-azul-oscuro">
+                <div key={`${c.sub ?? ""}${c.etiqueta}`} className={`${c.nuevoDia ? "border-l-2 border-slate-500" : "border-l border-slate-300"} bg-sky-100 py-1 text-center font-extrabold leading-tight text-azul-oscuro ${completo ? "text-[7px]" : "text-[11px]"}`}>
+                  {c.sub && <span className="block text-[8px] text-azul-brillante">{c.sub}</span>}
                   {c.etiqueta}
                 </div>
               ))}
@@ -86,19 +104,20 @@ export default async function PaginaImprimirHorario({ params, searchParams }: { 
                 ))}
               </div>
               {h.columnas.map((c) => (
-                <div key={c.etiqueta} className="relative border-l border-slate-300">
+                <div key={`${c.sub ?? ""}${c.etiqueta}`} className={`relative ${c.nuevoDia ? "border-l-2 border-slate-500" : "border-l border-slate-300"}`}>
                   {HORAS.map((hr) => (
                     <div key={hr} className="absolute inset-x-0 border-t border-slate-200" style={{ top: pct(hr * 60) }} />
                   ))}
                   {c.bloques.map((b) => {
                     const cu = mapa.get(b.curso_id);
                     if (!cu) return null;
-                    const grande = cu.duracion_min >= 75;
+                    const dur = duracionDe(b, cu);
+                    const grande = dur >= 75;
                     return (
                       <div
                         key={b.id}
                         className="absolute inset-x-[3px] overflow-hidden rounded-md px-1 text-center"
-                        style={{ top: pct(b.inicio_min), height: `${(cu.duracion_min / TOTAL) * 100}%`, background: fondoFicha(cu.color), border: `1.5px solid ${bordeFicha(cu.color)}`, color: "#0b2545" }}
+                        style={{ top: pct(b.inicio_min), height: `${(dur / TOTAL) * 100}%`, background: fondoFicha(cu.color), border: `1.5px solid ${bordeFicha(cu.color)}`, color: "#0b2545" }}
                       >
                         <div className="flex h-full flex-col items-center justify-between py-[2px]">
                           <span className="text-[8px] font-extrabold" style={{ color: bordeFicha(cu.color) }}>
@@ -106,10 +125,11 @@ export default async function PaginaImprimirHorario({ params, searchParams }: { 
                           </span>
                           <span className="leading-tight">
                             <span className={`block font-extrabold ${grande ? "text-[10px]" : "text-[8px]"}`}>{cu.nombre}</span>
+                            {cu.docente_id && grande && <span className="block text-[7px] font-bold">{nombresDocentes.get(cu.docente_id)}</span>}
                             {cu.grupo && grande && <span className="block text-[7px] font-semibold opacity-80">{cu.grupo}</span>}
                           </span>
                           <span className="text-[8px] font-extrabold" style={{ color: bordeFicha(cu.color) }}>
-                            {formatoHora(b.inicio_min + cu.duracion_min)}
+                            {formatoHora(b.inicio_min + dur)}
                           </span>
                         </div>
                       </div>

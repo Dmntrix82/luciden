@@ -97,6 +97,8 @@ export type HorarioBloque = {
   aula_id: string;
   dia: number;
   inicio_min: number;
+  /** Duración propia de esta clase; null = la del curso. */
+  duracion_min: number | null;
   created_at: string;
 };
 
@@ -383,7 +385,7 @@ export type Database = {
       >;
       horarios_bloques: Tabla<
         HorarioBloque,
-        Pick<HorarioBloque, "planificacion_id" | "curso_id" | "aula_id" | "dia" | "inicio_min"> & Partial<Pick<HorarioBloque, "id">>,
+        Pick<HorarioBloque, "planificacion_id" | "curso_id" | "aula_id" | "dia" | "inicio_min"> & Partial<Pick<HorarioBloque, "id" | "duracion_min">>,
         Partial<Omit<HorarioBloque, "id" | "created_at">>
       >;
       intentos_login: Tabla<

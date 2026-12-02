@@ -87,6 +87,9 @@ export const ajustarAlPaso = (min: number) => Math.round(min / PASO_MIN) * PASO_
 
 /* ---------- Choques ---------- */
 
+/** Duración real de una clase colocada: la suya propia si la cambiaron, o la del curso. */
+export const duracionDe = (b: HorarioBloque, curso: HorarioCurso | undefined) => b.duracion_min ?? curso?.duracion_min ?? 0;
+
 export interface Ubicacion {
   aula_id: string;
   dia: number;
@@ -107,7 +110,7 @@ export function bloqueQueChoca(
   const fin = donde.inicio_min + duracion;
   for (const b of bloques) {
     if (b.id === ignorar || b.aula_id !== donde.aula_id || b.dia !== donde.dia) continue;
-    const d = cursos.get(b.curso_id)?.duracion_min ?? 0;
+    const d = duracionDe(b, cursos.get(b.curso_id));
     if (donde.inicio_min < b.inicio_min + d && b.inicio_min < fin) return b;
   }
   return null;
@@ -137,7 +140,7 @@ export function choquesDeDocentes(
       const ca = cursos.get(a.curso_id)!;
       const cb = cursos.get(b.curso_id)!;
       if (ca.docente_id !== cb.docente_id || a.dia !== b.dia || a.aula_id === b.aula_id) continue;
-      if (a.inicio_min < b.inicio_min + cb.duracion_min && b.inicio_min < a.inicio_min + ca.duracion_min) {
+      if (a.inicio_min < b.inicio_min + duracionDe(b, cb) && b.inicio_min < a.inicio_min + duracionDe(a, ca)) {
         const aula = (id: string) => aulas.find((x) => x.id === id)?.nombre ?? "?";
         avisos.push({
           docente: nombreDocente(ca.docente_id!),

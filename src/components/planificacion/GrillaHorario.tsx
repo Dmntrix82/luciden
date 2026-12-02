@@ -1,7 +1,7 @@
 "use client";
 
 import type { PointerEvent as EventoPuntero, RefObject } from "react";
-import { GRILLA_FIN, GRILLA_INICIO, PX_POR_MIN, bordeFicha, fondoFicha, formatoHora } from "@/lib/horarios";
+import { GRILLA_FIN, GRILLA_INICIO, bordeFicha, duracionDe, fondoFicha, formatoHora } from "@/lib/horarios";
 import { FichaPuzzle } from "@/components/planificacion/FichaPuzzle";
 import type { HorarioBloque, HorarioCurso } from "@/types/database";
 
@@ -11,6 +11,8 @@ export interface ColumnaGrilla {
   sub?: string;
   dia: number;
   aulaId: string;
+  /** Primera columna de un día (se dibuja una línea más marcada). */
+  inicioGrupo?: boolean;
 }
 
 export interface PrevioArrastre {
@@ -21,7 +23,6 @@ export interface PrevioArrastre {
   color: string;
 }
 
-const ALTO = (GRILLA_FIN - GRILLA_INICIO) * PX_POR_MIN;
 const HORAS = Array.from({ length: (GRILLA_FIN - GRILLA_INICIO) / 60 + 1 }, (_, i) => GRILLA_INICIO / 60 + i);
 
 /**
@@ -30,6 +31,8 @@ const HORAS = Array.from({ length: (GRILLA_FIN - GRILLA_INICIO) / 60 + 1 }, (_, 
  */
 export function GrillaHorario({
   contenedor,
+  clase,
+  pxMin,
   columnas,
   bloques,
   cursos,
@@ -40,8 +43,14 @@ export function GrillaHorario({
   hayFichaEnMano,
   alPresionarBloque,
   alTocarColumna,
+  nombreDocente,
+  alQuitar,
+  alEditar,
 }: {
   contenedor: RefObject<HTMLDivElement | null>;
+  clase?: string;
+  /** Alto en píxeles de cada minuto (se calcula para que todo el horario quepa en pantalla). */
+  pxMin: number;
   columnas: ColumnaGrilla[];
   bloques: HorarioBloque[];
   cursos: Map<string, HorarioCurso>;
@@ -53,29 +62,43 @@ export function GrillaHorario({
   hayFichaEnMano: boolean;
   alPresionarBloque: (e: EventoPuntero<HTMLDivElement>, b: HorarioBloque) => void;
   alTocarColumna: (clientY: number, col: ColumnaGrilla, rectTop: number) => void;
+  nombreDocente?: (id: string) => string;
+  /** Si se da, cada ficha colocada muestra una X para quitarla del horario. */
+  alQuitar?: (b: HorarioBloque) => void;
+  /** Si se da, cada ficha colocada muestra un lápiz para editar su curso. */
+  alEditar?: (b: HorarioBloque) => void;
 }) {
-  const lineas = `repeating-linear-gradient(to bottom, #cbd5e1 0, #cbd5e1 1px, transparent 1px, transparent ${60 * PX_POR_MIN}px), repeating-linear-gradient(to bottom, transparent 0, transparent ${30 * PX_POR_MIN - 1}px, #e8eef5 ${30 * PX_POR_MIN - 1}px, #e8eef5 ${30 * PX_POR_MIN}px)`;
+  const ALTO = (GRILLA_FIN - GRILLA_INICIO) * pxMin;
+  const etiquetasHoras = (borde: string, lado: string) => (
+    <div className={`relative ${borde} border-sky-100 bg-sky-50`} style={{ height: ALTO }}>
+      {HORAS.map((h) => (
+        <span
+          key={h}
+          className={`absolute ${lado} whitespace-nowrap text-[13px] font-extrabold tabular-nums text-slate-800 ${h * 60 === GRILLA_INICIO ? "" : h * 60 === GRILLA_FIN ? "-translate-y-full" : "-translate-y-1/2"}`}
+          style={{ top: (h * 60 - GRILLA_INICIO) * pxMin }}
+        >
+          {formatoHora(h * 60)}
+        </span>
+      ))}
+    </div>
+  );
+  const lineas = `repeating-linear-gradient(to bottom, #cbd5e1 0, #cbd5e1 1px, transparent 1px, transparent ${60 * pxMin}px), repeating-linear-gradient(to bottom, transparent 0, transparent ${30 * pxMin - 1}px, #e8eef5 ${30 * pxMin - 1}px, #e8eef5 ${30 * pxMin}px)`;
 
   return (
-    <div ref={contenedor} className="relative max-h-[78dvh] overflow-auto rounded-3xl bg-white shadow-lg shadow-azul-medio/10 ring-1 ring-sky-100">
-      <div className="grid min-w-max" style={{ gridTemplateColumns: `3.5rem repeat(${columnas.length}, minmax(7.75rem, 1fr))` }}>
+    <div ref={contenedor} className={`relative overflow-hidden ${clase ?? ""} rounded-3xl bg-white shadow-lg shadow-azul-medio/10 ring-1 ring-sky-100`}>
+      <div className="grid w-full" style={{ gridTemplateColumns: `3.4rem repeat(${columnas.length}, minmax(0, 1fr)) 3.4rem` }}>
         {/* Encabezado */}
-        <div className="sticky left-0 top-0 z-40 border-b border-r border-sky-100 bg-sky-50" />
+        <div data-cabecera className="border-b border-r border-sky-100 bg-sky-50" />
         {columnas.map((c) => (
-          <div key={c.clave} className="sticky top-0 z-30 border-b border-sky-100 bg-gradient-to-b from-sky-50 to-white px-1 py-2.5 text-center">
-            <p className="text-sm font-extrabold text-azul-oscuro">{c.etiqueta}</p>
+          <div key={c.clave} className="z-30 min-w-0 truncate border-b border-sky-100 bg-gradient-to-b from-sky-50 to-white px-0.5 py-1.5 text-center">
+            <p className="truncate text-xs font-extrabold text-azul-oscuro sm:text-sm">{c.etiqueta}</p>
             {c.sub && <p className="text-[11px] font-semibold text-gray-400">{c.sub}</p>}
           </div>
         ))}
+        <div className="border-b border-l border-sky-100 bg-sky-50" />
 
-        {/* Horas */}
-        <div className="sticky left-0 z-20 border-r border-sky-100 bg-sky-50/95" style={{ height: ALTO }}>
-          {HORAS.map((h) => (
-            <span key={h} className="absolute right-1.5 -translate-y-1/2 text-[11px] font-bold text-gray-500" style={{ top: (h * 60 - GRILLA_INICIO) * PX_POR_MIN }}>
-              {formatoHora(h * 60)}
-            </span>
-          ))}
-        </div>
+        {/* Horas (izquierda) */}
+        {etiquetasHoras("border-r", "right-1.5")}
 
         {/* Columnas */}
         {columnas.map((col) => {
@@ -86,14 +109,16 @@ export function GrillaHorario({
               data-columna={col.clave}
               data-dia={col.dia}
               data-aula={col.aulaId}
-              className={`relative border-l border-slate-100 ${hayFichaEnMano ? "cursor-copy bg-sky-50/40" : ""}`}
+              className={`relative ${col.inicioGrupo ? "border-l-2 border-sky-300" : "border-l border-slate-100"} ${hayFichaEnMano ? "cursor-copy bg-sky-50/40" : ""}`}
               style={{ height: ALTO, backgroundImage: lineas }}
               onClick={(e) => alTocarColumna(e.clientY, col, e.currentTarget.getBoundingClientRect().top)}
             >
               {propios.map((b) => {
                 const curso = cursos.get(b.curso_id);
                 if (!curso) return null;
-                const alto = curso.duracion_min * PX_POR_MIN;
+                const dur = duracionDe(b, curso);
+                const alto = dur * pxMin;
+                const docente = curso.docente_id && nombreDocente ? nombreDocente(curso.docente_id) : null;
                 const compacto = alto < 58;
                 const esTemporal = b.id.startsWith("tmp-");
                 const aviso = conAviso.has(b.id);
@@ -106,7 +131,7 @@ export function GrillaHorario({
                     className={`absolute inset-x-1 z-10 select-none ${puedeEditar && !esTemporal ? "cursor-grab active:cursor-grabbing" : ""} ${esTemporal ? "opacity-60" : ""} ${
                       seleccionado === b.id ? "z-20 drop-shadow-xl" : "drop-shadow"
                     }`}
-                    style={{ top: (b.inicio_min - GRILLA_INICIO) * PX_POR_MIN, height: alto, WebkitTouchCallout: "none" }}
+                    style={{ top: (b.inicio_min - GRILLA_INICIO) * pxMin, height: alto, WebkitTouchCallout: "none" }}
                   >
                     <FichaPuzzle
                       color={curso.color}
@@ -124,12 +149,43 @@ export function GrillaHorario({
                           </span>
                           <div className="min-w-0">
                             <p className="line-clamp-3 text-[13px] font-extrabold leading-tight">{curso.nombre}</p>
+                            {docente && alto >= 80 && <p className="line-clamp-1 text-[10px] font-bold leading-tight opacity-90">👩‍🏫 {docente}</p>}
                             {curso.grupo && alto >= 100 && <p className="line-clamp-2 text-[10px] font-semibold leading-tight opacity-80">{curso.grupo}</p>}
                           </div>
                           <span className="rounded-md bg-white/90 px-1.5 text-[11px] font-extrabold" style={{ color: bordeFicha(curso.color) }}>
-                            🕒 {formatoHora(b.inicio_min + curso.duracion_min)}
+                            🕒 {formatoHora(b.inicio_min + dur)}
                           </span>
                         </div>
+                      )}
+                      {alEditar && !esTemporal && (
+                        <button
+                          type="button"
+                          aria-label={`Editar ${curso.nombre}`}
+                          title="Editar el curso"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            alEditar(b);
+                          }}
+                          className="absolute right-6 top-0.5 z-30 grid h-5 w-5 place-items-center rounded-full bg-white/95 text-[10px] leading-none shadow ring-1 ring-sky-200 hover:bg-sky-100"
+                        >
+                          ✏️
+                        </button>
+                      )}
+                      {alQuitar && !esTemporal && (
+                        <button
+                          type="button"
+                          aria-label={`Quitar ${curso.nombre} del horario`}
+                          title="Quitar del horario"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            alQuitar(b);
+                          }}
+                          className="absolute right-0.5 top-0.5 z-30 grid h-5 w-5 place-items-center rounded-full bg-white/95 text-[11px] font-extrabold leading-none text-rose-600 shadow ring-1 ring-rose-200 hover:bg-rose-600 hover:text-white"
+                        >
+                          ✕
+                        </button>
                       )}
                       {aviso && <span className="absolute -right-1.5 -top-1.5 z-20 grid h-5 w-5 place-items-center rounded-full bg-red-600 text-[11px] font-extrabold text-white shadow">!</span>}
                     </FichaPuzzle>
@@ -142,8 +198,8 @@ export function GrillaHorario({
                 <div
                   className="pointer-events-none absolute inset-x-1 z-30 rounded-xl border-2 border-dashed"
                   style={{
-                    top: (previo.inicio - GRILLA_INICIO) * PX_POR_MIN,
-                    height: previo.duracion * PX_POR_MIN,
+                    top: (previo.inicio - GRILLA_INICIO) * pxMin,
+                    height: previo.duracion * pxMin,
                     background: previo.choque ? "rgba(239,68,68,0.28)" : fondoFicha(previo.color),
                     borderColor: previo.choque ? "#dc2626" : bordeFicha(previo.color),
                     opacity: 0.85,
@@ -157,6 +213,8 @@ export function GrillaHorario({
             </div>
           );
         })}
+        {/* Horas (derecha) */}
+        {etiquetasHoras("border-l", "left-1.5")}
       </div>
     </div>
   );

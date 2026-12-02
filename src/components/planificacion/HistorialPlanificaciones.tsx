@@ -151,34 +151,19 @@ export function HistorialPlanificaciones({ planes, base }: { planes: ResumenPlan
           <div role="dialog" aria-modal="true" aria-label="Nueva planificación" className="popup-entrar my-auto w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
             <div className="hero-fondo relative px-5 py-4 text-white">
               <h2 className="text-lg font-extrabold">Nueva planificación</h2>
-              <p className="text-sm text-white/75">Empieza de cero o a partir de un horario anterior.</p>
+              <p className="text-sm text-white/75">Escribe el nombre: será también el nombre del archivo PDF.</p>
             </div>
             <div className="flex flex-col gap-3.5 p-5">
               <label className="flex flex-col gap-1.5 text-sm font-bold text-gray-700">
                 Nombre
-                <input autoFocus className={campo} value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} placeholder="Ej. Horario de vacaciones 2027" />
-              </label>
-              <label className="flex flex-col gap-1.5 text-sm font-bold text-gray-700">
-                Periodo <span className="-mt-1 text-[11px] font-semibold text-gray-400">Opcional</span>
-                <input className={campo} value={nuevo.periodo} onChange={(e) => setNuevo({ ...nuevo, periodo: e.target.value })} placeholder="Ej. Julio – Agosto 2027" />
-              </label>
-              <label className="flex flex-col gap-1.5 text-sm font-bold text-gray-700">
-                Usar como base
-                <select className={campo} value={nuevo.base} onChange={(e) => setNuevo({ ...nuevo, base: e.target.value })}>
-                  <option value="">Empezar en blanco (Aula 1, Laboratorio, Aula 2)</option>
-                  {planes.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      Copiar «{p.nombre}»
-                    </option>
-                  ))}
-                </select>
+                <input autoFocus className={campo} value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} onKeyDown={(e) => e.key === "Enter" && nuevo.nombre.trim().length >= 2 && void crear(null, nuevo.nombre, "")} placeholder="Ej. Horario de vacaciones 2027" />
               </label>
               {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 ring-1 ring-rose-200" role="alert">{error}</p>}
               <div className="flex gap-3">
                 <button type="button" onClick={() => setNuevo(null)} className="rounded-xl px-5 py-3 text-sm font-bold text-gray-500 hover:bg-gray-100 active:scale-95">
                   Cancelar
                 </button>
-                <button type="button" disabled={trabajando === "crear" || nuevo.nombre.trim().length < 2} onClick={() => void crear(nuevo.base || null, nuevo.nombre, nuevo.periodo)} className="flex-1 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-base font-extrabold text-white shadow-lg shadow-emerald-500/30 active:scale-[0.98] disabled:bg-none disabled:bg-gray-300 disabled:shadow-none">
+                <button type="button" disabled={trabajando === "crear" || nuevo.nombre.trim().length < 2} onClick={() => void crear(null, nuevo.nombre, "")} className="flex-1 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 py-3 text-base font-extrabold text-white shadow-lg shadow-emerald-500/30 active:scale-[0.98] disabled:bg-none disabled:bg-gray-300 disabled:shadow-none">
                   {trabajando === "crear" ? "Creando…" : "Crear y abrir"}
                 </button>
               </div>

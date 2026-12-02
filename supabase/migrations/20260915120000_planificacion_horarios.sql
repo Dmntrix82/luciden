@@ -64,8 +64,7 @@ security definer
 stable
 set search_path = public
 as $$
-  select public.rol_actual() in ('admin_db', 'admin_contenido')
-         or coalesce(public.es_secretaria_editora(), false);
+  select public.rol_actual() in ('admin_db', 'admin_contenido', 'secretaria');
 $$;
 
 create or replace function public.ve_planificaciones()
