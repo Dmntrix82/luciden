@@ -135,8 +135,8 @@ export function HistorialPlanificaciones({ planes, base }: { planes: ResumenPlan
                     </button>
                   )}
                   {p.estado !== "vigente" && (
-                    <button type="button" disabled={ocupado} onClick={() => setBorrar(p)} aria-label={`Eliminar ${p.nombre}`} className="rounded-xl px-2.5 py-2 text-sm hover:bg-rose-100">
-                      🗑
+                    <button type="button" disabled={ocupado} onClick={() => setBorrar(p)} aria-label={`Eliminar ${p.nombre}`} className="rounded-xl bg-gradient-to-b from-rose-500 to-red-600 px-3 py-2 text-sm font-extrabold text-white shadow-md shadow-red-500/30 transition-all hover:-translate-y-0.5 active:scale-95">
+                      🗑 Eliminar
                     </button>
                   )}
                 </div>

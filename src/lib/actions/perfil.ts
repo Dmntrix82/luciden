@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -62,19 +63,29 @@ export async function subirFotoPerfil(
   } = await supabase.auth.getUser();
   if (!user) return { error: "Debes iniciar sesión." };
 
-  const extension = archivo.name.split(".").pop();
+  // La carpeta de storage solo deja escribir a la dirección; cada persona sube SOLO su propia foto, por el servidor.
+  // La extensión sale del tipo de archivo (no del nombre) y la ruta lleva el id de quien inició sesión.
+  const extension = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" }[archivo.type];
   const ruta = `perfiles/${user.id}.${extension}`;
 
-  const { error: errorSubida } = await supabase.storage
+  const admin = crearClienteAdmin();
+  const { error: errorSubida } = await admin.storage
     .from("contenido-publico")
     .upload(ruta, archivo, { upsert: true, contentType: archivo.type });
-  if (errorSubida) return { error: "No se pudo subir la imagen." };
+  if (errorSubida) {
+    console.error("[perfil] subir foto:", errorSubida);
+    return { error: "No se pudo subir la imagen." };
+  }
 
-  const { data: urlPublica } = supabase.storage.from("contenido-publico").getPublicUrl(ruta);
+  const { data: urlPublica } = admin.storage.from("contenido-publico").getPublicUrl(ruta);
   const foto_url = `${urlPublica.publicUrl}?v=${Date.now()}`;
 
-  const { error } = await supabase.from("perfiles").update({ foto_url }).eq("id", user.id);
-  if (error) return { error: "La imagen se subió pero no se pudo guardar." };
+  // Solo se toca la foto de quien inició sesión (id tomado de la sesión, no del formulario)
+  const { error } = await admin.from("perfiles").update({ foto_url }).eq("id", user.id);
+  if (error) {
+    console.error("[perfil] guardar foto:", error);
+    return { error: "La imagen se subió pero no se pudo guardar." };
+  }
 
   revalidatePath("/mi-perfil");
   return { exito: "Foto de perfil actualizada." };

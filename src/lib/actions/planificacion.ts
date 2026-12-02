@@ -373,7 +373,10 @@ export async function cambiarDuracionBloque(planId: string, bloqueId: string, mi
   if (choque) return { error: `Con esa duración se pisaría con «${cursos.get(choque.curso_id)?.nombre ?? "otra clase"}».` };
 
   const { data, error } = await c.supabase.from("horarios_bloques").update({ duracion_min: minutos }).eq("id", bloqueId).eq("planificacion_id", planId).select("*").single();
-  if (error || !data) return { error: "No se pudo cambiar la duración." };
+  if (error || !data) {
+    console.error("[planificacion] duración:", error);
+    return { error: error?.code === "42703" ? "Falta actualizar la base de datos: ejecuta supabase/aplicar_planificador.sql en Supabase." : "No se pudo cambiar la duración." };
+  }
   refrescar(planId);
   return { bloque: data };
 }
