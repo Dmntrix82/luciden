@@ -86,7 +86,7 @@ export function GrillaHorario({
 
   return (
     <div ref={contenedor} className={`relative overflow-hidden ${clase ?? ""} rounded-3xl bg-white shadow-lg shadow-azul-medio/10 ring-1 ring-sky-100`}>
-      <div className="grid w-full [--lado:3.4rem] [grid-template-columns:var(--lado)_var(--cols)_var(--lado)] tel:[--lado:2.1rem]" style={{ "--cols": `repeat(${columnas.length}, minmax(0, 1fr))` } as React.CSSProperties}>
+      <div className="grid w-full grilla-horas" style={{ "--cols": `repeat(${columnas.length}, minmax(0, 1fr))` } as React.CSSProperties}>
         {/* Encabezado */}
         <div data-cabecera className="border-b border-r border-sky-100 bg-sky-50" />
         {columnas.map((c) => (

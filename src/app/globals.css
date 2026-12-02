@@ -1,9 +1,31 @@
 @import "tailwindcss";
 
 /* Teléfono: pantalla angosta (vertical) o muy baja (horizontal). La vista de PC no cambia. */
-@custom-variant tel (@media (max-width: 767px), (max-height: 520px));
+@custom-variant tel {
+  @media (max-width: 767px) {
+    @slot;
+  }
+  @media (max-height: 520px) {
+    @slot;
+  }
+}
 /* Teléfono en horizontal */
-@custom-variant tel-h (@media (orientation: landscape) and (max-height: 520px));
+@custom-variant tel-h {
+  @media (orientation: landscape) and (max-height: 520px) {
+    @slot;
+  }
+}
+
+/* Ancho de las columnas de horas del horario: más angostas en teléfono */
+.grilla-horas {
+  --lado: 3.4rem;
+  grid-template-columns: var(--lado) var(--cols) var(--lado);
+}
+@media (max-width: 767px), (max-height: 520px) {
+  .grilla-horas {
+    --lado: 2.1rem;
+  }
+}
 
 :root {
   --color-azul-oscuro: #041b73;
