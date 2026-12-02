@@ -78,6 +78,7 @@ export function EditorHorario({
   const [repetir, setRepetir] = useState<Repetir>("uno");
   const [aviso, setAviso] = useState<{ id: number; texto: string; tipo: "error" | "ok" } | null>(null);
   const [pxMin, setPxMin] = useState(0.8);
+  const [opciones, setOpciones] = useState(false);
   const [modalDatos, setModalDatos] = useState(false);
   const [modalPdf, setModalPdf] = useState(false);
   const montado = useSyncExternalStore(
@@ -145,7 +146,7 @@ export function EditorHorario({
     const medir = () => {
       const cab = el.querySelector<HTMLElement>("[data-cabecera]")?.offsetHeight ?? 36;
       const px = (el.clientHeight - cab - 2) / (GRILLA_FIN - GRILLA_INICIO);
-      if (px > 0) setPxMin(Math.min(Math.max(px, 0.35), 1.6));
+      if (px > 0) setPxMin(Math.min(Math.max(px, 0.3), 1.6));
     };
     medir();
     const obs = new ResizeObserver(medir);
@@ -509,17 +510,11 @@ export function EditorHorario({
   return (
     <>
       {montado && createPortal(
-        <section className="fixed inset-0 z-[200] flex flex-col items-center gap-3 overflow-hidden bg-slate-100 p-3 sm:p-6">
-          <div className="flex w-full max-w-[1400px] shrink-0 flex-wrap items-center gap-2 rounded-3xl bg-white p-2 shadow-lg shadow-azul-medio/10 ring-1 ring-sky-100">
+        <section className="fixed inset-0 z-[200] flex flex-col items-center gap-3 overflow-hidden bg-slate-100 p-3 sm:p-6 tel:items-stretch tel:gap-1.5 tel:p-1.5 tel-h:grid tel-h:grid-cols-[minmax(0,1fr)_9.5rem] tel-h:grid-rows-[auto_minmax(0,1fr)]">
+          <div className="relative flex w-full max-w-[1400px] shrink-0 flex-wrap items-center gap-2 rounded-3xl bg-white p-2 shadow-lg tel:max-w-none tel:gap-1.5 tel:rounded-2xl tel:p-1.5 tel-h:col-span-2 shadow-azul-medio/10 ring-1 ring-sky-100">
             <span className={`order-last rounded-full px-2.5 py-1.5 text-[11px] font-extrabold ${estadoGuardado === "ok" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`} role="status">
               {estadoGuardado === "ok" ? "✓ Guardado" : "Guardando…"}
             </span>
-            <button type="button" onClick={() => setModalPdf(true)} className="order-last rounded-xl bg-slate-100 px-3 py-2 text-xs font-extrabold text-azul-oscuro active:scale-95">
-              📄 PDF
-            </button>
-            <button type="button" onClick={() => setModalDatos(true)} className="order-last ml-auto max-w-[14rem] truncate rounded-xl bg-slate-100 px-3 py-2 text-xs font-extrabold text-azul-oscuro active:scale-95" title="Nombre, estado y aulas del horario">
-              📝 {cab.nombre}
-            </button>
             {(
               <Link href={base} className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-extrabold text-azul-oscuro active:scale-95" title="Volver al historial de horarios">
                 ← Historial
@@ -537,6 +532,16 @@ export function EditorHorario({
                 ➕ Crear ficha
               </button>
             )}
+            <button type="button" onClick={() => setOpciones((o) => !o)} aria-expanded={opciones} className="hidden rounded-xl bg-slate-100 px-3 py-2 text-xs font-extrabold text-azul-oscuro active:scale-95 tel:inline-flex">
+              {opciones ? "✕ Cerrar" : "⚙ Opciones"}
+            </button>
+            <div className={`contents ${opciones ? "tel:flex" : "tel:hidden"} tel:absolute tel:inset-x-0 tel:top-full tel:z-50 tel:mt-1 tel:flex-wrap tel:items-center tel:gap-2 tel:rounded-2xl tel:bg-white tel:p-2 tel:shadow-2xl tel:ring-1 tel:ring-sky-200`}>
+            <button type="button" onClick={() => setModalPdf(true)} className="order-last rounded-xl bg-slate-100 px-3 py-2 text-xs font-extrabold text-azul-oscuro active:scale-95">
+              📄 PDF
+            </button>
+            <button type="button" onClick={() => setModalDatos(true)} className="order-last ml-auto max-w-[14rem] truncate rounded-xl bg-slate-100 px-3 py-2 text-xs font-extrabold text-azul-oscuro active:scale-95" title="Nombre, estado y aulas del horario">
+              📝 {cab.nombre}
+            </button>
 
             <div className="flex overflow-hidden rounded-xl ring-1 ring-sky-200" role="group" aria-label="Vista">
               {(
@@ -594,10 +599,11 @@ export function EditorHorario({
                 </div>
               </Ayuda>
             )}
+            </div>
           </div>
 
           {editable && cursos.length > 0 && (
-            <div className="flex w-full max-w-[1400px] shrink-0 gap-3 overflow-x-auto rounded-2xl bg-white py-2 pl-5 pr-2 ring-1 ring-sky-100">
+            <div className="flex w-full max-w-[1400px] shrink-0 gap-3 overflow-x-auto rounded-2xl bg-white py-2 pl-5 pr-2 ring-1 tel:order-last tel:max-w-none tel:py-3 tel-h:order-none tel-h:col-start-2 tel-h:row-start-2 tel-h:min-h-0 tel-h:flex-col tel-h:gap-4 tel-h:overflow-y-auto tel-h:overflow-x-hidden tel-h:py-2 tel-h:pl-4 tel-h:pr-2 tel-h:[&_p]:whitespace-normal ring-sky-100">
               {cursos.map((c) => (
                 <div key={c.id} onPointerDown={(e) => presionar(e, { tipo: "ficha", cursoId: c.id })} className={`relative shrink-0 cursor-grab select-none ${fichaMano === c.id ? "drop-shadow-xl" : ""}`} style={{ WebkitTouchCallout: "none" }}>
                   <FichaPuzzle color={c.color} pestana="izquierda" className={`px-3 py-1.5 text-center ${fichaMano === c.id ? "ring-4 ring-azul-brillante/50" : ""}`}>
@@ -616,7 +622,7 @@ export function EditorHorario({
           )}
 
           <GrillaHorario
-            clase="min-h-0 w-full max-w-[1400px] flex-1 !max-h-none"
+            clase="min-h-0 w-full max-w-[1400px] flex-1 !max-h-none tel:max-w-none tel-h:col-start-1 tel-h:row-start-2"
             pxMin={pxMin}
             alEditar={editable ? (b) => { const cu = mapaCursos.get(b.curso_id); if (cu) { setErrorCurso(null); setModalCurso({ curso: cu, bloque: b }); } } : undefined}
             nombreDocente={nombreDocente}

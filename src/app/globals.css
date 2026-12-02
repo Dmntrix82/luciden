@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Teléfono: pantalla angosta (vertical) o muy baja (horizontal). La vista de PC no cambia. */
+@custom-variant tel (@media (max-width: 767px), (max-height: 520px));
+/* Teléfono en horizontal */
+@custom-variant tel-h (@media (orientation: landscape) and (max-height: 520px));
+
 :root {
   --color-azul-oscuro: #041b73;
   --color-azul-medio: #0236a2;
