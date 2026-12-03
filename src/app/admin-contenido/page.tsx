@@ -1,3 +1,4 @@
+import { BotonRespaldo } from "@/components/panel/BotonRespaldo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -58,6 +59,8 @@ export default async function PaginaDirectora() {
         <h1 className="text-2xl font-extrabold text-azul-oscuro sm:text-3xl">Centro de control</h1>
         <p className="text-gray-600">Lo más importante primero: quién debe pagar y quién no puede ingresar.</p>
       </div>
+
+      <BotonRespaldo />
 
       {(pedidos ?? 0) > 0 && (
         <Link href="/secretaria/solicitudes" className="flex items-center justify-between gap-3 rounded-2xl bg-amber-100 px-5 py-4 font-extrabold text-amber-900 ring-2 ring-amber-300 transition-all hover:-translate-y-0.5 active:scale-[0.99]">

@@ -1,0 +1,7 @@
+# Alojamiento en Netlify (su plan gratis permite uso comercial). Netlify detecta Next.js solo.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"

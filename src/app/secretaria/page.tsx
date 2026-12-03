@@ -1,3 +1,4 @@
+import { BotonRespaldo } from "@/components/panel/BotonRespaldo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -103,6 +104,8 @@ export default async function PaginaInicioSecretaria() {
         <h1 className="text-2xl font-extrabold text-azul-oscuro sm:text-3xl">Buen día 👋</h1>
         <p className="mt-1 capitalize text-gray-600">{fechaLarga(hoy)}</p>
       </div>
+
+      <BotonRespaldo />
 
       {/* Accesos rápidos */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">

@@ -11,8 +11,11 @@ const BLOQUEO_MS = 15 * 60 * 1000;
 
 export async function ipDelCliente(): Promise<string> {
   const h = await headers();
+  // Cada plataforma pone la IP real en una cabecera propia. La de Netlify solo se cree si la compilación
+  // se hizo en Netlify (en otro lado cualquiera podría inventarla para saltarse el límite de intentos).
+  const deNetlify = process.env.PLATAFORMA === "netlify" ? h.get("x-nf-client-connection-ip") : null;
   // En Vercel x-forwarded-for lo pone la plataforma; tomamos la primera dirección.
-  return (h.get("x-forwarded-for") ?? h.get("x-real-ip") ?? "desconocida").split(",")[0].trim().slice(0, 64);
+  return (deNetlify ?? h.get("x-forwarded-for") ?? h.get("x-real-ip") ?? "desconocida").split(",")[0].trim().slice(0, 64);
 }
 
 const hash = (texto: string) => createHash("sha256").update(texto).digest("hex");
