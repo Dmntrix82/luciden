@@ -28,7 +28,7 @@ function restarDias(iso: string, dias: number) {
 async function usuarioPermitido(): Promise<{ ok: true; id: string; rol: string } | { ok: false; error: string }> {
   const usuario = await obtenerUsuarioActual();
   const rol = usuario?.perfil?.rol;
-  if (!usuario?.perfil?.activo || !rol || !["docente", "secretaria", "admin_db"].includes(rol)) {
+  if (!usuario?.perfil?.activo || !rol || !["docente", "secretaria", "admin_contenido", "admin_db"].includes(rol)) {
     return { ok: false, error: "No tienes permiso para pasar lista." };
   }
   return { ok: true, id: usuario.id, rol };

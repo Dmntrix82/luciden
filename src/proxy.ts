@@ -2,11 +2,12 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Rol } from "@/types/database";
 
-const RUTAS_POR_ROL: Record<string, Rol> = {
+const RUTAS_POR_ROL: Record<string, Rol | Rol[]> = {
   "/admin-db": "admin_db",
   "/admin-contenido": "admin_contenido",
   "/docente": "docente",
-  "/secretaria": "secretaria",
+  // La dirección usa las mismas pantallas que la secretaria
+  "/secretaria": ["secretaria", "admin_contenido"],
 };
 
 const RUTAS_AUTENTICADAS = ["/cliente", "/mi-perfil", "/imprimir-horario"];
@@ -69,7 +70,7 @@ export async function proxy(request: NextRequest) {
     if (!user) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
-    if (rol !== rolRequerido) {
+    if (!rol || ![rolRequerido].flat().includes(rol)) {
       return NextResponse.redirect(new URL(panelDeInicio(rol), request.url));
     }
   }

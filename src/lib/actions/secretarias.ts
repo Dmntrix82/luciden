@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { crearCuentaPersonal, deshacerCuenta } from "@/lib/usuarios-personal";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 
@@ -51,10 +52,11 @@ export async function crearSecretaria(_prev: EstadoFormulario, formData: FormDat
   }
 
   refrescar();
+  const quien = await obtenerUsuarioActual();
   return {
     exito: `Secretaria registrada: ${cuenta.nombreCompleto}.`,
     credenciales: cuenta.credenciales,
-    destino: "/admin-db/usuarios",
+    destino: quien?.perfil?.rol === "admin_contenido" ? "/admin-contenido/secretarias" : "/admin-db/usuarios",
   };
 }
 
@@ -68,8 +70,13 @@ export async function actualizarSecretaria(
     return { error: "La fecha final no puede ser anterior a la fecha de inicio.", campo: "fecha_final" };
   }
 
+  const quien = await obtenerUsuarioActual();
+  if (!quien?.perfil?.activo || !["admin_db", "admin_contenido"].includes(quien.perfil.rol)) {
+    return { error: "Solo la dirección puede editar a las secretarias." };
+  }
   const supabase = await crearClienteServidor();
-  const { error } = await supabase.from("secretarias").update(datos).eq("id", id);
+  const { data, error } = await supabase.from("secretarias").update(datos).eq("id", id).select("id");
+  if (!error && !data?.length) return { error: "No se guardó: ejecuta supabase/aplicar_directora.sql en Supabase." };
   if (error) return { error: "No se pudo actualizar a la secretaria." };
 
   refrescar();

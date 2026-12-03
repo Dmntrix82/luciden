@@ -265,6 +265,8 @@ export async function resolverSolicitud(
     .eq("id", id);
   if (error) return { error: "No se pudo actualizar la solicitud." };
   revalidatePath("/secretaria", "layout");
+  revalidatePath("/admin-contenido", "layout");
+  revalidatePath("/docente", "layout");
   return {};
 }
 

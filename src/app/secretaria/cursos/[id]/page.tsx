@@ -16,11 +16,12 @@ export default async function PaginaCursoSecretaria({ params }: { params: Promis
   const usuario = await obtenerUsuarioActual();
   const supabase = await crearClienteServidor();
 
-  const { data: secretaria } = await supabase.from("secretarias").select("*").eq("id", usuario?.id ?? "").single();
+  const { data: secretaria } = await supabase.from("secretarias").select("*").eq("id", usuario?.id ?? "").maybeSingle();
   const { data: curso } = await supabase.from("cursos").select("*").eq("id", id).single();
   if (!curso) notFound();
 
-  const puedeEditar = secretaria ? esEditorActivo(secretaria.fecha_final) : false;
+  const esDireccion = usuario?.perfil?.rol === "admin_contenido";
+  const puedeEditar = esDireccion || (secretaria ? esEditorActivo(secretaria.fecha_final) : false);
   const [datos, { data: calificaciones }] = await Promise.all([
     cargarDatosLista(id),
     supabase.from("calificaciones").select("*").eq("curso_id", id),

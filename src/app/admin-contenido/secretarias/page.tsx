@@ -1,66 +1,58 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import { formatearFechaHora } from "@/lib/fecha";
-import { Seccion, TituloPagina } from "@/components/panel/Piezas";
+import { cuentasDeSecretarias } from "@/lib/secretarias-detalle";
+import { esEditorActivo } from "@/lib/personal-estado";
+import { TituloPagina } from "@/components/panel/Piezas";
+import { DocumentosSecretaria } from "@/components/panel/DocumentosSecretaria";
 
-export const metadata: Metadata = { title: "Secretaría — Dirección" };
+export const metadata: Metadata = { title: "Secretarias — Dirección" };
 
 export default async function PaginaSecretariasDirectora() {
   const supabase = await crearClienteServidor();
-  const [{ data: secretarias }, { data: perfiles }] = await Promise.all([
-    supabase.from("secretarias").select("*"),
-    supabase.from("perfiles").select("id, nombre_completo, nombre_usuario").eq("rol", "secretaria"),
-  ]);
-
-  const ids = (secretarias ?? []).map((s) => s.id);
-  const { data: actividad } = ids.length
-    ? await supabase
-        .from("historial_cambios")
-        .select("descripcion_legible, fecha_hora, usuario_id")
-        .in("usuario_id", ids)
-        .order("fecha_hora", { ascending: false })
-        .limit(40)
-    : { data: [] };
-
-  const nombre = new Map((perfiles ?? []).map((p) => [p.id, p.nombre_completo ?? p.nombre_usuario ?? "Sin nombre"]));
-  type Actividad = { descripcion_legible: string; fecha_hora: string; usuario_id: string | null };
-  const porSecretaria = new Map<string, Actividad[]>();
-  for (const a of actividad ?? []) {
-    const lista = porSecretaria.get(a.usuario_id ?? "") ?? [];
-    lista.push(a);
-    porSecretaria.set(a.usuario_id ?? "", lista);
-  }
+  const [cuentas, { data: fichas }] = await Promise.all([cuentasDeSecretarias(), supabase.from("secretarias").select("*")]);
+  const ficha = new Map((fichas ?? []).map((s) => [s.id, s]));
 
   return (
     <div className="flex flex-col gap-6">
-      <TituloPagina titulo="Secretaría" descripcion="Quiénes son y qué actividad registraron en el sistema." />
+      <TituloPagina
+        titulo="Secretarias"
+        descripcion="Crea sus cuentas y revisa sus datos, documentos y actividad."
+        acciones={
+          <Link href="/admin-contenido/secretarias/nueva" className="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-emerald-500/30 transition-all hover:-translate-y-0.5 active:scale-95">
+            ➕ Nueva secretaria
+          </Link>
+        }
+      />
 
-      {(secretarias ?? []).length === 0 && <p className="text-gray-500">No hay secretarias registradas.</p>}
+      {cuentas.length === 0 && <p className="rounded-3xl bg-white p-8 text-center text-gray-500 shadow ring-1 ring-sky-100">Aún no hay cuentas de secretaria.</p>}
 
-      {(secretarias ?? []).map((s, i) => {
-        const lista = porSecretaria.get(s.id) ?? [];
-        return (
-          <div key={s.id} className="entrada" style={{ animationDelay: `${i * 80}ms` }}>
-            <Seccion
-              titulo={nombre.get(s.id) ?? "Secretaría"}
-              descripcion={`${s.celular ?? "Sin celular"} · Contrato: ${s.fecha_inicio ?? "—"} a ${s.fecha_final ?? "sin vencimiento"}`}
-            >
-              {lista.length === 0 ? (
-                <p className="text-sm text-gray-500">Todavía no hay actividad registrada.</p>
-              ) : (
-                <ul className="flex flex-col gap-3 text-sm">
-                  {lista.slice(0, 10).map((a, k) => (
-                    <li key={k} className="border-l-4 border-emerald-400/60 pl-3">
-                      <p className="text-gray-800">{a.descripcion_legible}</p>
-                      <p className="text-xs text-gray-400">{formatearFechaHora(a.fecha_hora)}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Seccion>
-          </div>
-        );
-      })}
+      <ul className="grid gap-4 md:grid-cols-2">
+        {cuentas.map((c) => {
+          const s = ficha.get(c.id);
+          const vigente = c.activo && (!s || esEditorActivo(s.fecha_final));
+          return (
+            <li key={c.id} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-lg shadow-azul-medio/10 ring-1 ring-sky-100">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-lg font-extrabold text-azul-oscuro">{c.nombre}</p>
+                  <p className="truncate text-sm font-semibold text-gray-500">
+                    Usuario: <b>{c.usuario}</b>
+                  </p>
+                  <p className="truncate text-sm text-gray-500">{c.correo}</p>
+                </div>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${vigente ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>
+                  {!c.activo ? "Desactivada" : vigente ? "Activa" : "Contrato vencido"}
+                </span>
+              </div>
+              <DocumentosSecretaria secretaria={s} />
+              <Link href={`/admin-contenido/secretarias/${c.id}`} className="mt-auto rounded-xl bg-azul-brillante px-4 py-2.5 text-center text-sm font-extrabold text-white shadow active:scale-95">
+                Ver detalles y documentos
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { PanelEstructura } from "@/components/panel/PanelEstructura";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
+import { LayoutDireccion } from "@/components/panel/LayoutDireccion";
 import {
   IconoBirrete,
   IconoBolsa,
@@ -9,6 +11,10 @@ import {
 } from "@/components/ui/IconosEducativos";
 
 export default async function LayoutSecretaria({ children }: { children: React.ReactNode }) {
+  // La dirección ve estas pantallas con su propio menú
+  const usuario = await obtenerUsuarioActual();
+  if (usuario?.perfil?.rol === "admin_contenido") return <LayoutDireccion>{children}</LayoutDireccion>;
+
   const supabase = await crearClienteServidor();
   const { count } = await supabase
     .from("solicitudes_material")

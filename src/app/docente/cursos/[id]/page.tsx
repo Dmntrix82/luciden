@@ -7,7 +7,6 @@ import { esEditorActivo } from "@/lib/personal-estado";
 import { hoyBolivia } from "@/lib/bolivia";
 import { cargarDatosLista } from "@/lib/lista-asistencia";
 import { ListaAsistencia } from "@/components/docente/ListaAsistencia";
-import { TablaNotas } from "@/components/docente/TablaNotas";
 
 export const metadata: Metadata = { title: "Lista de asistencia — Docente" };
 
@@ -21,20 +20,7 @@ export default async function PaginaCursoDocente({ params }: { params: Promise<{
   if (!docente || !curso || curso.docente_id !== docente.id) notFound();
 
   const puedeEditar = esEditorActivo(docente.fecha_final);
-  const [datos, { data: calificaciones }] = await Promise.all([
-    cargarDatosLista(id),
-    supabase.from("calificaciones").select("*").eq("curso_id", id),
-  ]);
-
-  const notas = datos.estudiantes.map((e) => {
-    const c = (calificaciones ?? []).find((x) => x.estudiante_id === e.id);
-    return {
-      id: e.id,
-      nombreCompleto: `${e.apellidos}, ${e.nombres}`,
-      notaFinal: c?.nota_final ?? null,
-      estadoCalificacion: c?.estado ?? ("en_curso" as const),
-    };
-  });
+  const datos = await cargarDatosLista(id);
 
   return (
     <div className="flex flex-col gap-5">
@@ -48,7 +34,6 @@ export default async function PaginaCursoDocente({ params }: { params: Promise<{
       </div>
 
       <ListaAsistencia cursoId={id} datos={datos} hoy={hoyBolivia()} puedeEditar={puedeEditar} />
-      <TablaNotas cursoId={id} filasIniciales={notas} puedeEditar={puedeEditar} />
     </div>
   );
 }

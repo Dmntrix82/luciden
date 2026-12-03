@@ -48,38 +48,38 @@ export default async function PaginaDocente() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold text-azul-oscuro">Hola, {docente.nombres}</h1>
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-2xl font-extrabold text-azul-oscuro">Hola, {docente.nombres} 👋</h1>
+        <p className="text-sm text-gray-600">Toca tu curso para llamar asistencia.</p>
+      </div>
 
-      {!editor && (
-        <Mensaje
-          tipo="info"
-          texto="Tu contrato venció. Puedes ver tus cursos pero no registrar asistencia ni notas hasta que se reactive tu cuenta."
-        />
-      )}
+      {!editor && <Mensaje tipo="info" texto="Tu contrato venció. Puedes ver tus cursos pero no registrar asistencia hasta que se reactive tu cuenta." />}
 
-      <div className="flex flex-col gap-3">
+      <Link href="/asistencia" className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 px-4 text-base font-extrabold text-azul-oscuro shadow-lg shadow-amber-400/30 active:scale-[0.98]">
+        🕒 Marcar mi entrada o salida
+      </Link>
+
+      <div className="grid gap-3 sm:grid-cols-2">
         {(cursos ?? []).map((curso) => {
           const lista = horariosPorCurso.get(curso.id) ?? [];
           return (
-            <Link
-              key={curso.id}
-              href={`/docente/cursos/${curso.id}`}
-              className="rounded-lg border border-gray-200 bg-white p-4 transition-colors hover:border-azul-medio"
-            >
-              <p className="font-medium text-azul-oscuro">{curso.nombre}</p>
-              {lista.length > 0 && (
-                <p className="text-sm text-gray-500">
-                  {formatearHorario(lista.map((h) => h.dia_semana), lista[0].hora_inicio, lista[0].hora_fin)}
-                </p>
-              )}
+            <Link key={curso.id} href={`/docente/cursos/${curso.id}`} className="flex items-center gap-3 rounded-3xl bg-white p-4 shadow-lg shadow-azul-medio/10 ring-1 ring-sky-100 transition-all active:scale-[0.98]">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-400 to-azul-brillante text-2xl" aria-hidden>
+                📋
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-extrabold text-azul-oscuro">{curso.nombre}</span>
+                {lista.length > 0 && <span className="block text-sm text-gray-500">{formatearHorario(lista.map((h) => h.dia_semana), lista[0].hora_inicio, lista[0].hora_fin)}</span>}
+              </span>
+              <span className="text-2xl text-azul-brillante" aria-hidden>
+                ›
+              </span>
             </Link>
           );
         })}
-        {(cursos ?? []).length === 0 && (
-          <p className="text-sm text-gray-500">Todavía no tienes cursos asignados.</p>
-        )}
       </div>
+      {(cursos ?? []).length === 0 && <p className="rounded-2xl bg-white p-6 text-center text-sm text-gray-500 ring-1 ring-sky-100">Todavía no tienes cursos asignados.</p>}
     </div>
   );
 }

@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: "Panel — Dirección" };
 
 export default async function PaginaDirectora() {
   const supabase = await crearClienteServidor();
-  const [{ filas, resumen, hoy }, ind, { data: cambios }, { data: marcasHoy }, { data: docentes }] = await Promise.all([
+  const [{ filas, resumen, hoy }, ind, { data: cambios }, { data: marcasHoy }, { data: docentes }, { count: pedidos }] = await Promise.all([
     obtenerCobranza(),
     obtenerIndicadores(),
     supabase
@@ -37,6 +37,7 @@ export default async function PaginaDirectora() {
       .limit(6),
     supabase.from("asistencia_docentes").select("docente_id, hora_llegada, hora_salida, docentes(nombres)").eq("fecha", hoyBolivia()),
     supabase.from("docentes").select("id, nombres"),
+    supabase.from("solicitudes_material").select("id", { count: "exact", head: true }).eq("estado", "pendiente"),
   ]);
 
   const urgentes = filas.filter((f) => ["vencido", "vence_hoy"].includes(f.cobro.estado)).slice(0, 8);
@@ -57,6 +58,13 @@ export default async function PaginaDirectora() {
         <h1 className="text-2xl font-extrabold text-azul-oscuro sm:text-3xl">Centro de control</h1>
         <p className="text-gray-600">Lo más importante primero: quién debe pagar y quién no puede ingresar.</p>
       </div>
+
+      {(pedidos ?? 0) > 0 && (
+        <Link href="/secretaria/solicitudes" className="flex items-center justify-between gap-3 rounded-2xl bg-amber-100 px-5 py-4 font-extrabold text-amber-900 ring-2 ring-amber-300 transition-all hover:-translate-y-0.5 active:scale-[0.99]">
+          <span>📨 {pedidos} pedido(s) de docentes sin atender</span>
+          <span className="rounded-xl bg-white px-3 py-1.5 text-sm text-azul-oscuro">Ver y responder</span>
+        </Link>
+      )}
 
       {/* ===== COBRANZA ===== */}
       <section aria-label="Estado de cobranza" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
