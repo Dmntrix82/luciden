@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AjusteTolerancia } from "@/components/panel/AjusteTolerancia";
+import { toleranciaActual } from "@/lib/tolerancia";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { horaMarca, hoyBolivia, minutosAhoraBolivia } from "@/lib/bolivia";
 import { Seccion, TituloPagina } from "@/components/panel/Piezas";
@@ -16,6 +18,7 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
   const { q = "" } = await searchParams;
   const supabase = await crearClienteServidor();
   const hoy = hoyBolivia();
+  const tolerancia = await toleranciaActual();
   const minutosAhora = minutosAhoraBolivia();
 
   const [{ data: docentes }, { data: marcas }, { data: cursos }] = await Promise.all([
@@ -57,6 +60,8 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
         }
       />
 
+      <AjusteTolerancia actual={tolerancia} />
+
       <form action="/secretaria/docentes">
         <input
           name="q"
@@ -93,7 +98,7 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
                   </div>
                 </div>
                 <div>
-                  <Ayuda className="mb-1" titulo="Código de asistencia" texto="Número de 4 dígitos que el docente teclea en la tablet para marcar su entrada y su salida. Es único: no se puede repetir entre docentes. «Azar» crea uno al azar."><p className="text-xs font-bold uppercase text-gray-400">Código de asistencia</p></Ayuda>
+                  <Ayuda className="mb-1" titulo="Código de asistencia" texto="Número de 4 dígitos que el docente teclea en la tablet para marcar su entrada y su salida. Es único: no se puede repetir entre docentes. «Crear otro» inventa uno nuevo."><p className="text-xs font-bold uppercase text-gray-400">Código de asistencia</p></Ayuda>
                   <EditorCodigo docenteId={d.id} codigo={d.codigo_asistencia} />
                 </div>
                 <div>

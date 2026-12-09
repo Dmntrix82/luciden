@@ -1,41 +1,58 @@
 import { PanelEstructura } from "@/components/panel/PanelEstructura";
+import type { EnlacePanel } from "@/components/admin/PanelNav";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import {
-  IconoBirrete,
-  IconoBolsa,
-  IconoCalendario,
-  IconoCasa,
-  IconoDinero,
-  IconoGlobo,
-  IconoGrafico,
-  IconoLibro,
-  IconoUsuarios,
-} from "@/components/ui/IconosEducativos";
+import { IconoBolsa, IconoCalendario, IconoCasa, IconoDinero, IconoGrafico, IconoUsuarios } from "@/components/ui/IconosEducativos";
 
 /**
- * Menú de la dirección. Incluye las mismas pantallas de la secretaria (bajo /secretaria)
- * más lo propio de dirección, así no cambia de menú al moverse entre ellas.
+ * Menú de la dirección, agrupado en pocos botones con nombres sencillos. Incluye las mismas pantallas
+ * de la secretaria (bajo /secretaria), así no cambia de menú al moverse entre ellas.
  */
 export async function LayoutDireccion({ children }: { children: React.ReactNode }) {
   const supabase = await crearClienteServidor();
   const { count } = await supabase.from("solicitudes_material").select("id", { count: "exact", head: true }).eq("estado", "pendiente");
 
-  const enlaces = [
-    { href: "/admin-contenido", etiqueta: "Panel", exacto: true, icono: <IconoCasa className="h-4 w-4" /> },
-    { href: "/secretaria/estudiantes", etiqueta: "Estudiantes", icono: <IconoBirrete className="h-4 w-4" />, tambien: ["/admin-contenido/estudiantes"] },
-    { href: "/secretaria/cursos", etiqueta: "Cursos", icono: <IconoCalendario className="h-4 w-4" /> },
-    { href: "/secretaria/docentes", etiqueta: "Docentes", icono: <IconoLibro className="h-4 w-4" /> },
-    { href: "/admin-contenido/planificacion", etiqueta: "Planificación de Horarios", icono: <IconoCalendario className="h-4 w-4" />, tambien: ["/secretaria/planificacion"] },
-    { href: "/secretaria/solicitudes", etiqueta: "Solicitudes", icono: <IconoBolsa className="h-4 w-4" />, insignia: count ?? 0 },
-    { href: "/admin-contenido/secretarias", etiqueta: "Secretarias", icono: <IconoUsuarios className="h-4 w-4" /> },
-    { href: "/admin-contenido/cobranza", etiqueta: "Cobranza", icono: <IconoDinero className="h-4 w-4" /> },
-    { href: "/admin-contenido/docentes", etiqueta: "Sueldos y desempeño", icono: <IconoDinero className="h-4 w-4" /> },
-    { href: "/admin-contenido/reportes", etiqueta: "Indicadores", icono: <IconoGrafico className="h-4 w-4" /> },
+  const enlaces: EnlacePanel[] = [
+    { href: "/admin-contenido", etiqueta: "Inicio", ayuda: "Lo más importante de hoy: quién debe pagar y quién marcó asistencia.", exacto: true, icono: <IconoCasa className="h-5 w-5" /> },
     {
-      href: "/admin-contenido/sitio",
-      etiqueta: "Sitio web",
-      icono: <IconoGlobo className="h-4 w-4" />,
-      tambien: ["/admin-contenido/textos", "/admin-contenido/imagenes", "/admin-contenido/tipografia", "/admin-contenido/cursos"],
+      href: "#personas",
+      etiqueta: "Personas",
+      icono: <IconoUsuarios className="h-5 w-5" />,
+      opciones: [
+        { href: "/secretaria/estudiantes", etiqueta: "Estudiantes", detalle: "Inscribir, buscar y ver sus datos", icono: "🎓", tambien: ["/admin-contenido/estudiantes"] },
+        { href: "/secretaria/docentes", etiqueta: "Docentes", detalle: "Sus datos, códigos y asistencia", icono: "👩‍🏫" },
+        { href: "/admin-contenido/secretarias", etiqueta: "Secretarias", detalle: "Crear cuentas y ver documentos", icono: "🗂️" },
+      ],
+    },
+    {
+      href: "#cursos",
+      etiqueta: "Cursos y horarios",
+      icono: <IconoCalendario className="h-5 w-5" />,
+      opciones: [
+        { href: "/secretaria/cursos", etiqueta: "Cursos actuales", detalle: "Ver cursos y listas de asistencia", icono: "📚" },
+        { href: "/admin-contenido/planificacion", etiqueta: "Armar horarios", detalle: "Planificador tipo rompecabezas", icono: "🧩", tambien: ["/secretaria/planificacion"] },
+      ],
+    },
+    { href: "/secretaria/solicitudes", etiqueta: "Pedidos", ayuda: "Lo que piden los docentes (marcadores, hojas…). El número rojo son los que faltan atender.", icono: <IconoBolsa className="h-5 w-5" />, insignia: count ?? 0 },
+    {
+      href: "#dinero",
+      etiqueta: "Dinero",
+      icono: <IconoDinero className="h-5 w-5" />,
+      opciones: [
+        { href: "/admin-contenido/cobranza", etiqueta: "Cobros a estudiantes", detalle: "Quién pagó y quién debe", icono: "💵" },
+        { href: "/admin-contenido/docentes", etiqueta: "Pagos a docentes", detalle: "Sueldos y desempeño", icono: "🧾" },
+      ],
+    },
+    {
+      href: "#kpis",
+      etiqueta: "KPIs (indicadores)",
+      icono: <IconoGrafico className="h-5 w-5" />,
+      opciones: [
+        { href: "/admin-contenido/kpis", exacto: true, etiqueta: "Resumen y decisiones", detalle: "Lo más importante de un vistazo", icono: "⭐" },
+        { href: "/admin-contenido/kpis/estudiantes", etiqueta: "De estudiantes", detalle: "Notas, faltas y abandono", icono: "🎓" },
+        { href: "/admin-contenido/kpis/docentes", etiqueta: "De docentes", detalle: "Puntualidad y tiempo extra", icono: "⏰", tambien: ["/admin-contenido/kpis/docente"] },
+        { href: "/admin-contenido/kpis/cursos", etiqueta: "De cursos", detalle: "Cuál rinde y cuál ingresa más", icono: "📚" },
+        { href: "/admin-contenido/kpis/finanzas", etiqueta: "De dinero", detalle: "¿Nos fue bien o mal?", icono: "💰" },
+      ],
     },
   ];
 

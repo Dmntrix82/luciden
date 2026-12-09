@@ -22,14 +22,14 @@ export default async function LayoutSecretaria({ children }: { children: React.R
     .eq("estado", "pendiente");
 
   const enlaces = [
-    { href: "/secretaria", etiqueta: "Inicio", exacto: true, icono: <IconoCasa className="h-4 w-4" /> },
-    { href: "/secretaria/estudiantes", etiqueta: "Estudiantes", icono: <IconoBirrete className="h-4 w-4" /> },
-    { href: "/secretaria/cursos", etiqueta: "Cursos", icono: <IconoCalendario className="h-4 w-4" /> },
-    { href: "/secretaria/docentes", etiqueta: "Docentes", icono: <IconoLibro className="h-4 w-4" /> },
-    { href: "/secretaria/planificacion", etiqueta: "Planificación de Horarios", icono: <IconoCalendario className="h-4 w-4" /> },
+    { href: "/secretaria", etiqueta: "Inicio", ayuda: "Lo más importante de hoy.", exacto: true, icono: <IconoCasa className="h-4 w-4" /> },
+    { href: "/secretaria/estudiantes", etiqueta: "Estudiantes", ayuda: "Inscribir, buscar y cobrar a los estudiantes.", icono: <IconoBirrete className="h-4 w-4" /> },
+    { href: "/secretaria/cursos", etiqueta: "Cursos", ayuda: "Los cursos y sus listas de asistencia.", icono: <IconoCalendario className="h-4 w-4" /> },
+    { href: "/secretaria/docentes", etiqueta: "Docentes", ayuda: "Datos de los docentes, su código y su asistencia.", icono: <IconoLibro className="h-4 w-4" /> },
+    { href: "/secretaria/planificacion", etiqueta: "Planificación de Horarios", ayuda: "Armar horarios acomodando fichas, como un rompecabezas.", icono: <IconoCalendario className="h-4 w-4" /> },
     {
       href: "/secretaria/solicitudes",
-      etiqueta: "Solicitudes",
+      etiqueta: "Solicitudes", ayuda: "Lo que piden los docentes. El número rojo son los pendientes.",
       icono: <IconoBolsa className="h-4 w-4" />,
       insignia: count ?? 0,
     },

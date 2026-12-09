@@ -32,7 +32,7 @@ export function EditorCodigo({ docenteId, codigo }: { docenteId: string; codigo:
           title="Generar un código al azar"
           className="rounded-lg bg-amber-100 px-2 py-1.5 text-xs font-bold text-amber-800 transition-all hover:bg-amber-200 active:scale-95"
         >
-          Azar
+          Crear otro
         </button>
         <button
           disabled={enProgreso || valor.length !== 4}

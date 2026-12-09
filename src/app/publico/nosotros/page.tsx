@@ -1,3 +1,4 @@
+import { RESOLUCION_LUCIDEN } from "@/lib/contenido-config";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { CabeceraPagina } from "@/components/publico/CabeceraPagina";
@@ -38,7 +39,7 @@ export default async function PaginaNosotros() {
   const directora = equipo.find((m) => m.tipo === "directora");
   const secretaria = equipo.find((m) => m.tipo === "secretaria");
   const docentes = equipo.filter((m) => m.tipo === "docente");
-  const logo = "/logo-luciden.png";
+  const logo = "/logo-luciden-web.webp";
   const valores = textoDe(mapa, "nosotros", "valores")
     .split(",")
     .map((v) => v.trim())
@@ -64,6 +65,7 @@ export default async function PaginaNosotros() {
           </Revelar>
           <Revelar retraso={120}>
             <p className="text-sm font-bold uppercase tracking-widest text-azul-brillante">Instituto LUCIDEN</p>
+            <p className="text-sm font-semibold text-gray-600">{RESOLUCION_LUCIDEN}</p>
             <h2 className="mt-1 text-3xl font-extrabold text-azul-oscuro sm:text-4xl">¿Quiénes somos?</h2>
             <div className="mt-3 h-1.5 w-20 rounded-full bg-gradient-to-r from-amber-400 to-azul-brillante" />
             <Texto mapa={mapa} seccion="nosotros" clave="quienes_somos" as="p" className="mt-5 block text-base leading-relaxed text-gray-700" />

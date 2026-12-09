@@ -73,21 +73,24 @@ function Contenido({ curso, whatsapp }: { curso: CursoConHorario; whatsapp: stri
 
   return (
     <div>
-      {/* Portada */}
-      <div className={`relative h-52 overflow-hidden bg-gradient-to-br sm:h-64 ${gradienteDe(curso.nombre)}`}>
-        {curso.imagen_url && <Image src={curso.imagen_url} alt={curso.nombre} fill className="object-cover" unoptimized />}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-        <div className="absolute bottom-0 left-0 right-0 p-5 text-white sm:p-7">
-          <div className="mb-2 flex flex-wrap gap-2">
-            <span className={`rounded-full px-3 py-1 text-xs font-bold ${cupos.estilo}`}>{cupos.texto}</span>
-            {curso.turnos.map((t) => (
-              <span key={t} className="rounded-full bg-amber-300 px-3 py-1 text-xs font-bold text-azul-oscuro">
-                Turno {t.toLowerCase()}
-              </span>
-            ))}
-          </div>
-          <h2 className="text-2xl font-extrabold sm:text-3xl">{curso.nombre}</h2>
+      {/* Afiche completo (o un color si el curso todavía no tiene) */}
+      {curso.imagen_url ? (
+        <div className="bg-slate-50 p-3">
+          <Image src={curso.imagen_url} alt={`Afiche de ${curso.nombre}`} width={1080} height={1350} className="mx-auto h-auto max-h-[75dvh] w-auto max-w-full rounded-2xl object-contain shadow-lg" unoptimized />
         </div>
+      ) : (
+        <div className={`h-32 bg-gradient-to-br ${gradienteDe(curso.nombre)}`} />
+      )}
+      <div className="px-5 pt-5 sm:px-7">
+        <div className="mb-2 flex flex-wrap gap-2">
+          <span className={`rounded-full px-3 py-1 text-xs font-bold ${cupos.estilo}`}>{cupos.texto}</span>
+          {curso.turnos.map((t) => (
+            <span key={t} className="rounded-full bg-amber-300 px-3 py-1 text-xs font-bold text-azul-oscuro">
+              Turno {t.toLowerCase()}
+            </span>
+          ))}
+        </div>
+        <h2 className="text-2xl font-extrabold text-azul-oscuro sm:text-3xl">{curso.nombre}</h2>
       </div>
 
       <div className="flex flex-col gap-6 p-5 sm:p-7">

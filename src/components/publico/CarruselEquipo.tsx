@@ -7,6 +7,7 @@ import { iniciales } from "@/lib/equipo-publico";
 import { gradienteDe } from "@/lib/publico-util";
 import { DIAS_SEMANA } from "@/lib/dias-semana";
 import { Modal } from "@/components/publico/Modal";
+import { Carrusel } from "@/components/publico/Carrusel";
 import { LapizMiembro } from "@/components/publico/EdicionEquipo";
 import { IconoLibro, IconoReloj, IconoSello, IconoUbicacion } from "@/components/ui/IconosEducativos";
 
@@ -26,11 +27,12 @@ function Avatar({ m, className = "h-24 w-24 text-3xl" }: { m: MiembroEquipo; cla
 export function CarruselEquipo({ docentes }: { docentes: MiembroEquipo[] }) {
   const [abierto, setAbierto] = useState<MiembroEquipo | null>(null);
   if (docentes.length === 0) return null;
+  const lista = docentes.length >= 6 ? docentes : Array.from({ length: Math.ceil(6 / docentes.length) }, () => docentes).flat();
 
   const copia = (oculta: boolean) => (
     <div className="flex shrink-0 gap-6 pr-6" aria-hidden={oculta || undefined}>
-      {docentes.map((d) => (
-        <div key={d.id + (oculta ? "-b" : "")} className="relative shrink-0">
+      {lista.map((d, i) => (
+        <div key={`${d.id}-${i}${oculta ? "-b" : ""}`} data-carrusel-item className="relative shrink-0">
         {!oculta && <LapizMiembro m={d} className="right-2 top-2" />}
         <button
           type="button"
@@ -53,12 +55,7 @@ export function CarruselEquipo({ docentes }: { docentes: MiembroEquipo[] }) {
 
   return (
     <>
-      <div className="marquee">
-        <div className="marquee-pista" style={{ animationDuration: `${Math.max(docentes.length * 6, 30)}s` }}>
-          {copia(false)}
-          {copia(true)}
-        </div>
-      </div>
+      <Carrusel copia={copia} nombre="Docentes" velocidad={35} />
       <Modal abierto={!!abierto} alCerrar={() => setAbierto(null)} etiqueta={abierto ? `Docente ${abierto.nombre}` : "Docente"}>
         {abierto && <FichaDocente m={abierto} />}
       </Modal>

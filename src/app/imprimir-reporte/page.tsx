@@ -1,3 +1,4 @@
+import { RESOLUCION_LUCIDEN } from "@/lib/contenido-config";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
@@ -110,7 +111,7 @@ export default async function PaginaReporteMensual() {
         <BotonImprimir />
       </div>
       <div className="papel text-gray-900">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">Instituto LUCIDEN</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">Instituto LUCIDEN · {RESOLUCION_LUCIDEN}</p>
         <h1 className="text-xl font-extrabold text-azul-oscuro">
           Reporte mensual: {etiquetaMes(clave)} ({fechaCorta(desde)} al {fechaCorta(hasta)})
         </h1>

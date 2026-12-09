@@ -16,26 +16,25 @@ export function TarjetaCurso({ curso, alAbrir }: { curso: CursoConHorario; alAbr
       onClick={() => alAbrir(curso)}
       className="tarjeta-elevada group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-azul-medio/10 bg-white text-left shadow-md shadow-azul-medio/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul-brillante"
     >
-      <div className={`imagen-zoom relative h-44 w-full shrink-0 overflow-hidden bg-gradient-to-br ${gradienteDe(curso.nombre)}`}>
+      <div className={`relative aspect-[4/5] w-full shrink-0 ${curso.imagen_url ? "bg-white" : `bg-gradient-to-br ${gradienteDe(curso.nombre)}`}`}>
         {curso.imagen_url ? (
-          <Image src={curso.imagen_url} alt="" fill className="object-cover" unoptimized loading="lazy" />
+          <Image src={curso.imagen_url} alt={`Afiche de ${curso.nombre}`} fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-contain" unoptimized loading="lazy" />
         ) : (
           <div className="flex h-full items-center justify-center text-white/70">
             <IconoBirrete className="h-16 w-16" />
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/40 to-transparent" />
-        <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold shadow-md ${cupos.estilo}`}>{cupos.texto}</span>
+      </div>
+
+      {/* Las etiquetas van debajo para no tapar el afiche */}
+      <div className="flex flex-wrap gap-1.5 border-t border-slate-100 px-5 pt-4">
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${cupos.estilo}`}>{cupos.texto}</span>
         {edad && (
-          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-azul-oscuro shadow">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-azul-oscuro">
             <IconoUsuarios className="h-3.5 w-3.5" /> {edad}
           </span>
         )}
-        {curso.turnos.length > 0 && (
-          <span className="absolute bottom-3 right-3 rounded-full bg-amber-300 px-3 py-1 text-xs font-bold text-azul-oscuro shadow">
-            {curso.turnos.join(" y ")}
-          </span>
-        )}
+        {curso.turnos.length > 0 && <span className="rounded-full bg-amber-300 px-3 py-1 text-xs font-bold text-azul-oscuro">{curso.turnos.join(" y ")}</span>}
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-5">

@@ -276,6 +276,20 @@ export type AsistenciaDocente = {
   origen: "codigo" | "manual";
   registrado_por: string | null;
   created_at: string;
+  /** Calculados por la base de datos (supabase/aplicar_puntualidad.sql). */
+  programada_entrada?: string | null;
+  programada_salida?: string | null;
+  tolerancia_min?: number | null;
+  estado_llegada?: "temprano" | "a_tiempo" | "tarde" | null;
+  minutos_atraso?: number;
+  minutos_antes?: number;
+  minutos_extra?: number;
+};
+
+export type ConfigSistema = {
+  clave: string;
+  valor: Record<string, unknown>;
+  updated_at: string;
 };
 
 export type Calificacion = {
@@ -472,6 +486,7 @@ export type Database = {
           },
         ]
       >;
+      config_sistema: Tabla<ConfigSistema, Pick<ConfigSistema, "clave" | "valor"> & Partial<Pick<ConfigSistema, "updated_at">>, Partial<ConfigSistema>>;
       asistencia_docentes: Tabla<
         AsistenciaDocente,
         Omit<AsistenciaDocente, "id" | "created_at" | "hora_llegada" | "hora_salida" | "registrado_por" | "origen"> &

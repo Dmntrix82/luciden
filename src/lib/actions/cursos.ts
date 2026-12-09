@@ -3,11 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { refrescarPublico } from "@/lib/refrescar-publico";
 import { crearClienteServidor } from "@/lib/supabase/server";
+import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 
 const BUCKET = "contenido-publico";
 const TIPOS_IMAGEN_PERMITIDOS = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-const TAMANO_MAXIMO_BYTES = 5 * 1024 * 1024;
+// El servidor acepta envíos de hasta 4 MB
+const TAMANO_MAXIMO_BYTES = 3 * 1024 * 1024;
 
 const DESTINOS_CURSOS: Record<string, string> = {
   "/secretaria/cursos": "/secretaria/cursos",
@@ -175,12 +178,19 @@ export async function subirImagenCurso(
     return { error: "Formato de imagen no permitido. Usa PNG, JPG, WEBP o GIF." };
   }
   if (archivo.size > TAMANO_MAXIMO_BYTES) {
-    return { error: "La imagen no debe superar 5 MB." };
+    return { error: "La imagen no debe superar 3 MB." };
   }
 
-  const supabase = await crearClienteServidor();
-  const extension = archivo.name.split(".").pop();
-  const ruta = `cursos/${id}.${extension}`;
+  // El almacenamiento no deja escribir a la secretaria: se comprueba el rol y sube el servidor
+  const usuario = await obtenerUsuarioActual();
+  if (!usuario?.perfil?.activo || !["secretaria", "admin_contenido", "admin_db"].includes(usuario.perfil.rol)) {
+    return { error: "No tienes permiso para cambiar el afiche." };
+  }
+  const supabase = crearClienteAdmin();
+  const { data: curso } = await supabase.from("cursos").select("id").eq("id", id).maybeSingle();
+  if (!curso) return { error: "No se encontró el curso." };
+  const extension = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" }[archivo.type];
+  const ruta = `cursos/${curso.id}.${extension}`;
 
   const { error: errorSubida } = await supabase.storage
     .from(BUCKET)
@@ -194,7 +204,7 @@ export async function subirImagenCurso(
   if (error) return { error: "La imagen se subió pero no se pudo guardar la referencia." };
 
   revalidatePath("/admin-db/cursos");
-  revalidatePath("/admin-contenido/cursos");
+  revalidatePath("/secretaria", "layout");
   refrescarPublico();
   return { exito: "Imagen del curso actualizada." };
 }

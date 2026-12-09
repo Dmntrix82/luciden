@@ -6,6 +6,7 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { hoyBolivia, horaBolivia } from "@/lib/bolivia";
 import { esEditorActivo } from "@/lib/personal-estado";
+import { tiempo } from "@/lib/puntualidad";
 import { ipDelCliente, minutosBloqueadoAsistencia, registrarFalloAsistencia } from "@/lib/seguridad-login";
 
 export interface EstadoCodigo {
@@ -60,13 +61,17 @@ export interface ResultadoMarcado {
   nombre?: string;
   tipo?: "entrada" | "salida";
   hora?: string;
+  puntualidad?: string;
+  /** Ya marcó la entrada: hay que preguntarle si quiere marcar la salida. Trae la hora de esa entrada. */
+  preguntarSalida?: string;
 }
 
 /**
  * Pantalla de la tablet: es PÚBLICA (no necesita sesión). El docente teclea su código y se
- * registra la entrada o la salida con la hora exacta (con segundos) de La Paz.
+ * registra la entrada con la hora exacta (con segundos) de La Paz. La salida solo se registra
+ * cuando el docente la confirma, para que no la marque sin querer al teclear dos veces.
  */
-export async function registrarConCodigo(codigo: string): Promise<ResultadoMarcado> {
+export async function registrarConCodigo(codigo: string, confirmarSalida = false): Promise<ResultadoMarcado> {
   if (!/^\d{4}$/.test(codigo)) return { ok: false, mensaje: "El código tiene 4 números." };
 
   let admin;
@@ -105,20 +110,28 @@ export async function registrarConCodigo(codigo: string): Promise<ResultadoMarca
     .maybeSingle();
 
   if (!existente) {
-    const { error } = await admin
+    const { data: marca, error } = await admin
       .from("asistencia_docentes")
-      .insert({ docente_id: docente.id, fecha, hora_llegada: hora, origen: "codigo" });
+      .insert({ docente_id: docente.id, fecha, hora_llegada: hora, origen: "codigo" })
+      .select("*")
+      .single();
     if (error) return { ok: false, mensaje: "No se pudo registrar. Avisa a secretaría." };
     revalidatePath("/secretaria", "layout");
     revalidatePath("/admin-contenido", "layout");
-    return { ok: true, tipo: "entrada", nombre: docente.nombres, hora, mensaje: "Entrada registrada" };
+    const puntualidad =
+      marca?.estado_llegada === "tarde"
+        ? `Llegaste ${tiempo(marca.minutos_atraso ?? 0)} tarde`
+        : marca?.estado_llegada === "temprano"
+          ? "¡Llegaste temprano!"
+          : marca?.estado_llegada === "a_tiempo"
+            ? "Llegaste a tiempo"
+            : undefined;
+    return { ok: true, tipo: "entrada", nombre: docente.nombres, hora, puntualidad, mensaje: "Entrada registrada" };
   }
 
   if (!existente.hora_salida) {
-    const [h, m] = existente.hora_llegada.split(":").map(Number);
-    const [h2, m2] = hora.split(":").map(Number);
-    if (h2 * 60 + m2 - (h * 60 + m) < 2) {
-      return { ok: false, nombre: docente.nombres, mensaje: "Tu entrada ya fue registrada hace un momento." };
+    if (confirmarSalida !== true) {
+      return { ok: false, nombre: docente.nombres, preguntarSalida: existente.hora_llegada.slice(0, 8), mensaje: "Ya marcaste tu entrada hoy." };
     }
     const { error } = await admin.from("asistencia_docentes").update({ hora_salida: hora }).eq("id", existente.id);
     if (error) return { ok: false, mensaje: "No se pudo registrar la salida." };

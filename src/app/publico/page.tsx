@@ -1,3 +1,4 @@
+import { RESOLUCION_LUCIDEN } from "@/lib/contenido-config";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -74,12 +75,13 @@ export default async function PaginaInicio() {
         <div className="relative mx-auto max-w-3xl px-4 pb-32 pt-16 text-center sm:pt-20">
           <div className="entrada relative mx-auto mb-6 h-28 w-28">
             <span className="absolute inset-0 rounded-full bg-white/25 blur-xl" />
-            <Image src="/logo-luciden.png" alt="Instituto LUCIDEN" width={112} height={112} className="relative rounded-full shadow-2xl ring-4 ring-white/30" unoptimized priority />
+            <Image src="/logo-luciden-web.webp" alt="Instituto LUCIDEN" width={112} height={112} className="relative rounded-full shadow-2xl ring-4 ring-white/30" unoptimized priority />
           </div>
           <h1 className="entrada text-4xl font-extrabold tracking-tight [animation-delay:120ms] sm:text-6xl">
             <Texto mapa={mapa} seccion="hero" clave="titulo" className="texto-brillo" />
           </h1>
           <Texto mapa={mapa} seccion="hero" clave="subtitulo" as="p" className="entrada mt-4 text-lg text-white/90 [animation-delay:240ms] sm:text-2xl" />
+          <p className="entrada mt-3 inline-block rounded-full bg-white/15 px-4 py-1.5 text-sm font-bold text-amber-200 ring-1 ring-white/30 [animation-delay:300ms] sm:text-base">{RESOLUCION_LUCIDEN}</p>
           <div className="entrada mt-9 flex flex-col items-center justify-center gap-3 [animation-delay:360ms] sm:flex-row">
             <Link href="/publico/cursos" className={clasesBoton("acento", "px-7 py-3.5 text-base")}>
               Ver cursos <IconoFlecha />

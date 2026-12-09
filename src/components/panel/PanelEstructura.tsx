@@ -22,10 +22,13 @@ export function PanelEstructura({
 }) {
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-sky-50 via-slate-50 to-slate-100">
-      <header className="hero-fondo relative overflow-hidden shadow-xl shadow-azul-oscuro/20">
-        <div className="hero-puntos pointer-events-none absolute inset-0 opacity-70" />
-        <div className="mancha -right-10 -top-24 h-56 w-56 bg-sky-400" />
-        <div className="relative mx-auto max-w-6xl px-4 pt-4">
+      <header className="hero-fondo relative z-30 shadow-xl shadow-azul-oscuro/20">
+        {/* Los adornos se recortan aparte para que las listas del menú puedan salir de la cabecera */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="hero-puntos absolute inset-0 opacity-70" />
+          <div className="mancha -right-10 -top-24 h-56 w-56 bg-sky-400" />
+        </div>
+        <div className="relative px-3 pt-4 sm:px-6">
           <div className="flex items-center justify-between pb-3">
             <Link href={logoHref} className="flex items-center gap-3 transition-transform hover:scale-[1.02]">
               <Logo tamano="sm" claro />
@@ -59,7 +62,7 @@ export function PanelEstructura({
           <PanelNav enlaces={enlaces} />
         </div>
       </header>
-      <main className="entrada mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+      <main className="entrada mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">{children}</main>
     </div>
   );
 }

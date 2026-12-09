@@ -1,3 +1,4 @@
+import { RESOLUCION_LUCIDEN } from "@/lib/contenido-config";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -77,7 +78,7 @@ export default async function PaginaImprimirHorario({ params, searchParams }: { 
         <section key={h.titulo} className="pagina">
           <header className="mb-2 flex items-end justify-between border-b-2 border-azul-oscuro pb-1.5">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">LUCIDEN · {plan.periodo || "Horario"}</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">Instituto LUCIDEN · {RESOLUCION_LUCIDEN} · {plan.periodo || "Horario"}</p>
               <h1 className="text-xl font-extrabold leading-none text-azul-oscuro">
                 {plan.nombre} — {h.titulo}
               </h1>

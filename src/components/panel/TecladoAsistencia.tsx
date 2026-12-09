@@ -20,6 +20,7 @@ function useRelojBolivia() {
 export function TecladoAsistencia() {
   const [codigo, setCodigo] = useState("");
   const [resultado, setResultado] = useState<ResultadoMarcado | null>(null);
+  const [pregunta, setPregunta] = useState<{ codigo: string; nombre: string; entrada: string } | null>(null);
   const [enProgreso, iniciar] = useTransition();
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ahora = useRelojBolivia();
@@ -32,19 +33,40 @@ export function TecladoAsistencia() {
     ? new Intl.DateTimeFormat("es-BO", { timeZone: "America/La_Paz", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(ahora)
     : "";
 
-  function enviar(valor: string) {
+  function mostrar(r: ResultadoMarcado) {
+    setResultado(r);
+    if (temporizador.current) clearTimeout(temporizador.current);
+    temporizador.current = setTimeout(() => setResultado(null), r.tipo === "entrada" ? 6000 : 4500);
+  }
+
+  function enviar(valor: string, confirmarSalida = false) {
     iniciar(async () => {
-      const r = await registrarConCodigo(valor);
-      setResultado(r);
-      if (r.ok) router.refresh(); // actualiza la lista de marcas (la ven secretaría y dirección)
+      let r: ResultadoMarcado;
+      try {
+        r = await registrarConCodigo(valor, confirmarSalida);
+      } catch {
+        r = { ok: false, mensaje: "Sin conexión. Inténtalo otra vez." };
+      }
       setCodigo("");
-      if (temporizador.current) clearTimeout(temporizador.current);
-      temporizador.current = setTimeout(() => setResultado(null), 4500);
+      if (r.preguntarSalida) {
+        setPregunta({ codigo: valor, nombre: r.nombre ?? "", entrada: r.preguntarSalida });
+        return;
+      }
+      setPregunta(null);
+      mostrar(r);
+      if (r.ok) router.refresh(); // actualiza la lista de marcas (la ven secretaría y dirección)
     });
   }
 
+  // Si nadie responde, la pregunta se cierra sola: la tablet es compartida
+  useEffect(() => {
+    if (!pregunta || enProgreso) return;
+    const id = setTimeout(() => setPregunta(null), 20000);
+    return () => clearTimeout(id);
+  }, [pregunta, enProgreso]);
+
   function pulsar(tecla: (typeof TECLAS)[number]) {
-    if (enProgreso || resultado) return;
+    if (enProgreso || resultado || pregunta) return;
     if (tecla === "borrar") return setCodigo((c) => c.slice(0, -1));
     if (tecla === "ok") return codigo.length === 4 ? enviar(codigo) : undefined;
     if (codigo.length >= 4) return;
@@ -75,6 +97,7 @@ export function TecladoAsistencia() {
       <div className="rounded-3xl bg-white/95 p-[clamp(0.75rem,2.6dvh,1.5rem)] shadow-2xl shadow-black/30">
         <p className="mb-[clamp(0.5rem,1.6dvh,1rem)] text-center text-[clamp(0.95rem,2.4dvh,1.125rem)] font-bold text-azul-oscuro">
           {codigo.length === 4 ? "Revisa tu código y pulsa ✓" : "Ingresa tu código de 4 dígitos"}
+          <span className="block text-[clamp(0.65rem,1.6dvh,0.8rem)] font-semibold text-gray-500">Sirve para marcar tu entrada y tu salida</span>
         </p>
 
         <div className="mb-[clamp(0.6rem,2.2dvh,1.5rem)] flex justify-center gap-[clamp(0.4rem,1.5dvh,0.75rem)]" aria-live="polite">
@@ -112,6 +135,29 @@ export function TecladoAsistencia() {
         </div>
       </div>
 
+      {pregunta && (
+        <div role="alertdialog" aria-modal="true" aria-labelledby="titulo-salida" className="entrada absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 overflow-y-auto rounded-3xl bg-white p-5 text-center shadow-2xl ring-4 ring-amber-300">
+          <span className="text-6xl" aria-hidden>
+            👋
+          </span>
+          <p className="text-2xl font-extrabold text-azul-oscuro">{pregunta.nombre}</p>
+          <p className="rounded-2xl bg-emerald-50 px-4 py-2 text-base font-bold text-emerald-800">
+            ✓ Ya marcaste tu entrada a las <span className="font-mono">{pregunta.entrada}</span>
+          </p>
+          <p id="titulo-salida" className="text-2xl font-extrabold text-azul-oscuro">
+            ¿Quieres marcar tu salida?
+          </p>
+          <div className="mt-2 flex w-full flex-col gap-3">
+            <button type="button" disabled={enProgreso} onClick={() => enviar(pregunta.codigo, true)} className="min-h-16 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-xl font-extrabold text-white shadow-lg shadow-orange-500/30 active:scale-95 disabled:opacity-60">
+              {enProgreso ? "Registrando…" : "Sí, marcar salida"}
+            </button>
+            <button type="button" disabled={enProgreso} onClick={() => setPregunta(null)} className="min-h-16 rounded-2xl bg-slate-100 text-xl font-extrabold text-azul-oscuro active:scale-95 disabled:opacity-60">
+              No, todavía no
+            </button>
+          </div>
+        </div>
+      )}
+
       {resultado && (
         <div
           role="status"
@@ -125,6 +171,8 @@ export function TecladoAsistencia() {
           {resultado.nombre && <p className="text-2xl font-extrabold">{resultado.nombre}</p>}
           <p className="text-xl font-bold">{resultado.mensaje}</p>
           {resultado.hora && <p className="font-mono text-3xl font-bold">{resultado.hora}</p>}
+          {resultado.puntualidad && <p className="rounded-2xl bg-white px-4 py-2 text-lg font-extrabold text-azul-oscuro">{resultado.puntualidad}</p>}
+          {resultado.tipo === "entrada" && <p className="mt-2 text-sm font-semibold text-white/90">Al irte, ingresa tu código otra vez para marcar la salida.</p>}
         </div>
       )}
     </div>

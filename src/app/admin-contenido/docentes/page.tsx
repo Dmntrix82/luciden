@@ -4,7 +4,9 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import { horaMarca, hoyBolivia, minutosAhoraBolivia } from "@/lib/bolivia";
 import { BotonAsistenciaManual } from "@/components/panel/BotonAsistenciaManual";
 import { obtenerIndicadores } from "@/lib/indicadores";
-import { BarraPorcentaje, Seccion, TituloPagina } from "@/components/panel/Piezas";
+import { Seccion, TituloPagina } from "@/components/panel/Piezas";
+import { ResumenDocente } from "@/components/panel/ResumenDocente";
+import { Ayuda } from "@/components/ui/Ayuda";
 import { EditorCodigo, EditorSueldo } from "@/components/panel/EditoresDocente";
 import { IconoTeclado } from "@/components/ui/IconosEducativos";
 
@@ -26,8 +28,8 @@ export default async function PaginaDocentesDirectora() {
   return (
     <div className="flex flex-col gap-6">
       <TituloPagina
-        titulo="Docentes"
-        descripcion="Lista, código de asistencia, sueldo y desempeño de cada docente."
+        titulo="Pagos a docentes"
+        descripcion="Su sueldo, su código para marcar asistencia y cómo le va con sus alumnos. Deja el cursor quieto sobre algo para saber qué significa."
         acciones={
           <Link
             href="/asistencia?volver=direccion"
@@ -47,7 +49,7 @@ export default async function PaginaDocentesDirectora() {
             const m = marcaPor.get(d.id);
             const i = indPor.get(d.id);
             return (
-              <li key={d.id} className="grid grid-cols-1 gap-4 py-5 lg:grid-cols-[1.2fr_1fr_1fr_1.2fr]">
+              <li key={d.id} className="grid grid-cols-1 gap-4 py-5 lg:grid-cols-[1.1fr_1fr_1fr_1.8fr]">
                 <div>
                   <p className="font-bold text-azul-oscuro">{d.nombres}</p>
                   <p className="text-xs text-gray-500">
@@ -67,31 +69,18 @@ export default async function PaginaDocentesDirectora() {
                   </div>
                 </div>
                 <div>
-                  <p className="mb-1 text-xs font-bold uppercase text-gray-400">Código de asistencia</p>
+                  <Ayuda className="mb-1" titulo="Código de asistencia" texto="Número de 4 dígitos que el docente teclea en la tablet para marcar su entrada y su salida. «Crear otro» inventa uno nuevo; después hay que tocar Guardar.">
+                    <p className="text-xs font-bold uppercase text-gray-500">Código para marcar asistencia ⓘ</p>
+                  </Ayuda>
                   <EditorCodigo docenteId={d.id} codigo={d.codigo_asistencia} />
                 </div>
                 <div>
-                  <p className="mb-1 text-xs font-bold uppercase text-gray-400">Sueldo mensual</p>
+                  <Ayuda className="mb-1" titulo="Sueldo mensual" texto="Cuánto se le paga cada mes, en bolivianos. Solo la dirección lo ve. Se usa para calcular la ganancia en los indicadores.">
+                    <p className="text-xs font-bold uppercase text-gray-500">Sueldo que se le paga al mes ⓘ</p>
+                  </Ayuda>
                   <EditorSueldo docenteId={d.id} sueldo={i?.sueldo ?? 0} />
                 </div>
-                <div className="flex flex-col gap-1.5 text-xs text-gray-600">
-                  <p className="font-bold uppercase text-gray-400">
-                    Efectividad{" "}
-                    <span className="ml-1 rounded-full bg-azul-brillante px-2 py-0.5 text-white">
-                      {i?.puntaje ?? "—"}
-                      {i?.puntaje != null ? "/100" : ""}
-                    </span>
-                  </p>
-                  <div className="flex items-center justify-between gap-2">
-                    Asistencia <BarraPorcentaje valor={i?.asistenciaPct ?? null} color="bg-sky-500" />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    Aprobación <BarraPorcentaje valor={i?.aprobacionPct ?? null} color="bg-emerald-500" />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    Retención <BarraPorcentaje valor={i?.retencionPct ?? null} color="bg-violet-500" />
-                  </div>
-                </div>
+                <ResumenDocente datos={i} />
               </li>
             );
           })}

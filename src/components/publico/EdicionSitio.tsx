@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, useTransition, type ElementType, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition, type ElementType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { cambiarVisibilidadSitio, guardarCamposSitio } from "@/lib/actions/sitio-editable";
@@ -229,12 +229,12 @@ function EditorCampos({
 }
 
 /* ============================================================================
- * Texto con lápiz
+ * Texto que se escribe en su mismo sitio
  * ========================================================================== */
 
 /**
- * Muestra un texto del sitio. En modo edición agrega un lápiz que abre la ventana para cambiarlo.
- * Para los visitantes es solo el texto, sin nada extra.
+ * Muestra un texto del sitio. En modo edición, al tocar el recuadro se puede escribir ahí mismo;
+ * apenas cambia algo aparecen «Guardar» y «Cancelar». Para los visitantes es solo el texto.
  */
 export function TextoEditable({
   seccion,
@@ -254,53 +254,133 @@ export function TextoEditable({
   etiqueta: string;
   /** Presentación especial (por ejemplo un contador animado o etiquetas) en lugar del texto plano. */
   children?: ReactNode;
-  /** Texto por defecto, para poder «volver al original». */
+  /** Texto por defecto: si se deja vacío, vuelve este. */
   original?: string;
   tipo?: TipoCampo;
   multilinea?: boolean;
   as?: ElementType;
   className?: string;
 }) {
+  const router = useRouter();
   const { activo } = useModoEdicion();
-  const [abierto, setAbierto] = useState(false);
+  const [borrador, setBorrador] = useState<string | null>(null); // null = no se está escribiendo
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, iniciar] = useTransition();
+  const caja = useRef<HTMLTextAreaElement>(null);
 
   // Mientras la página no se vuelve a pedir, se muestra lo recién guardado
   const [previo, setPrevio] = useState(valor);
   const [vista, setVista] = useState(valor);
+  const [guardado, setGuardado] = useState(false);
   if (valor !== previo) {
     setPrevio(valor);
     setVista(valor);
+    setGuardado(false);
   }
 
+  const escribiendo = activo && borrador !== null;
+  const cambiado = escribiendo && borrador !== vista;
+
+  // El cuadro de escritura crece con el texto
+  useEffect(() => {
+    const t = caja.current;
+    if (!t) return;
+    t.style.height = "auto";
+    t.style.height = `${t.scrollHeight}px`;
+  }, [borrador]);
+
+  function cancelar() {
+    setBorrador(null);
+    setError(null);
+  }
+
+  function guardar() {
+    if (borrador === null || guardando) return;
+    const texto = borrador;
+    iniciar(async () => {
+      try {
+        const r = await guardarCamposSitio(seccion, [{ clave, valor: texto === original ? "" : texto }]);
+        if (r.error) return setError(r.error);
+        setVista(texto.trim() === "" ? (original ?? "") : texto);
+        setGuardado(true);
+        cancelar();
+        router.refresh();
+      } catch {
+        setError("No se pudo guardar. Revisa tu internet e inténtalo otra vez.");
+      }
+    });
+  }
+
+  const marco = activo ? "relative rounded-lg outline-dashed outline-2 outline-offset-4 outline-amber-400" : "";
+
   return (
-    <>
-      <Etiqueta
-        className={`${className} ${multilinea ? "whitespace-pre-line" : ""} ${
-          activo ? "relative rounded-lg outline-dashed outline-2 outline-offset-4 outline-amber-400" : ""
-        }`}
-      >
-        {children ?? vista}
-        {activo && (
-          <button
-            type="button"
-            onClick={() => setAbierto(true)}
-            aria-label={`Editar: ${etiqueta}`}
-            title={`Editar: ${etiqueta}`}
-            className="absolute -right-3 -top-4 z-20 grid h-8 w-8 place-items-center rounded-full bg-amber-400 text-sm text-azul-oscuro shadow-lg ring-2 ring-white transition-transform hover:scale-110 active:scale-95"
-          >
-            ✏️
-          </button>
-        )}
-      </Etiqueta>
-      {abierto && (
-        <EditorCampos
-          titulo={etiqueta}
-          seccion={seccion}
-          campos={[{ clave, etiqueta, valor: valor === original ? "" : valor, tipo, multilinea, original }]}
-          alCerrar={() => setAbierto(false)}
-        />
+    <Etiqueta
+      className={`${className} ${multilinea ? "whitespace-pre-line" : ""} ${marco} ${activo && !escribiendo ? "cursor-text" : ""}`}
+      title={activo && !escribiendo ? `Toca para escribir: ${etiqueta}` : undefined}
+      onClick={
+        activo
+          ? (e: React.MouseEvent) => {
+              // Dentro de un enlace, tocar para escribir no debe cambiar de página
+              e.preventDefault();
+              e.stopPropagation();
+              if (borrador === null) setBorrador(vista);
+            }
+          : undefined
+      }
+    >
+      {escribiendo ? (
+        <span className="block text-left">
+          <textarea
+            ref={caja}
+            autoFocus
+            rows={1}
+            value={borrador}
+            aria-label={etiqueta}
+            inputMode={tipo === "numero" || tipo === "telefono" ? "numeric" : undefined}
+            onChange={(e) => {
+              setBorrador(e.target.value);
+              setError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") cancelar();
+              if (e.key === "Enter" && !multilinea) {
+                e.preventDefault();
+                if (cambiado) guardar();
+              }
+            }}
+            onBlur={() => !cambiado && !guardando && cancelar()}
+            className="block w-full min-w-[8rem] resize-none overflow-hidden rounded-lg bg-white px-2 py-1 font-[inherit] text-[length:inherit] leading-[inherit] text-gray-900 shadow-inner outline-none ring-2 ring-azul-brillante"
+          />
+          {cambiado && (
+            <span className="mt-2 flex flex-wrap items-center gap-2 whitespace-normal text-sm font-extrabold normal-case tracking-normal">
+              <button type="button" onClick={guardar} disabled={guardando} className="rounded-xl bg-emerald-600 px-4 py-2 text-white shadow-lg active:scale-95 disabled:bg-gray-400">
+                {guardando ? "Guardando…" : "💾 Guardar"}
+              </button>
+              <button type="button" onClick={cancelar} disabled={guardando} className="rounded-xl bg-white px-4 py-2 text-gray-700 shadow ring-1 ring-gray-300 active:scale-95">
+                Cancelar
+              </button>
+              {borrador.trim() === "" && original ? <span className="rounded-lg bg-white px-2 py-1 text-xs text-gray-600">Si lo dejas vacío vuelve el texto original.</span> : null}
+            </span>
+          )}
+          {error && (
+            <span className="mt-2 block rounded-lg bg-rose-50 px-3 py-2 text-sm font-bold normal-case text-rose-700" role="alert">
+              {error}
+            </span>
+          )}
+        </span>
+      ) : (
+        (guardado ? vista : (children ?? vista))
       )}
-    </>
+      {activo && !escribiendo && (
+        <button
+          type="button"
+          aria-label={`Editar: ${etiqueta}`}
+          className="absolute -right-3 -top-4 z-20 grid h-8 w-8 place-items-center rounded-full bg-amber-400 text-sm text-azul-oscuro shadow-lg ring-2 ring-white active:scale-95"
+        >
+          ✏️
+        </button>
+      )}
+    </Etiqueta>
   );
 }
 

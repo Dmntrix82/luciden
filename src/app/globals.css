@@ -251,7 +251,8 @@ html[data-intro="visto"] .intro {
 }
 
 .entrada {
-  animation: entrada 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* «backwards», no «both»: si la animación quedara retenida, los popups se encajarían en esta columna */
+  animation: entrada 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 @keyframes entrada {
   from {
@@ -337,27 +338,6 @@ html[data-intro="visto"] .intro {
 
 /* ============ Carrusel del equipo y ventanas emergentes ============ */
 
-.marquee {
-  overflow-x: clip;
-  padding: 2.5rem 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-}
-.marquee-pista {
-  display: flex;
-  width: max-content;
-  animation: marquee 60s linear infinite;
-  will-change: transform;
-}
-.marquee:hover .marquee-pista,
-.marquee:focus-within .marquee-pista {
-  animation-play-state: paused;
-}
-@keyframes marquee {
-  to {
-    transform: translateX(-50%);
-  }
-}
 .carta-docente {
   transition:
     transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
@@ -395,12 +375,6 @@ dialog.modal[open]::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .marquee {
-    overflow-x: auto;
-  }
-  .marquee-pista {
-    animation: none;
-  }
   dialog.modal[open],
   dialog.modal[open]::backdrop {
     animation: none;
@@ -997,5 +971,19 @@ div:has(> [aria-invalid="true"]) > label {
 @media (prefers-reduced-motion: reduce) {
   .popup-ayuda {
     animation: none;
+  }
+}
+
+/* Barra que avanza mientras se abre una página */
+.barra-carga {
+  transform-origin: left;
+  animation: barra-carga 8s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
+}
+@keyframes barra-carga {
+  from {
+    transform: scaleX(0.05);
+  }
+  to {
+    transform: scaleX(0.95);
   }
 }

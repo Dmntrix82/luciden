@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { SLOGAN_LUCIDEN } from "@/lib/contenido-config";
+import { RESOLUCION_LUCIDEN, SLOGAN_LUCIDEN } from "@/lib/contenido-config";
 
 const TAMANOS = {
   sm: 32,
@@ -21,7 +21,7 @@ export function Logo({
   return (
     <div className="flex items-center gap-2.5">
       <Image
-        src="/logo-luciden.png"
+        src="/logo-luciden-web.webp"
         alt="Instituto LUCIDEN"
         width={px}
         height={px}
@@ -38,6 +38,7 @@ export function Logo({
             {SLOGAN_LUCIDEN}
           </span>
         )}
+        <span className={`text-[10px] font-semibold sm:text-[11px] ${claro ? "text-amber-200" : "text-azul-brillante"}`}>{RESOLUCION_LUCIDEN}</span>
       </div>
     </div>
   );

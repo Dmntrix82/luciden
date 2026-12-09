@@ -29,7 +29,7 @@ export function mensajeCobro(datos: {
   const { estudiante, curso, mensualidad, cobro } = datos;
   const cursoTxt = curso ? ` del curso *${curso}*` : "";
   const monto = `Bs. ${(cobro.montoAdeudado > 0 ? cobro.montoAdeudado : mensualidad).toFixed(2)}`;
-  const firma = "\n\nGracias por su atención.\n*Instituto LUCIDEN* — Educación con Excelencia";
+  const firma = "\n\nGracias por su atención.\n*Instituto LUCIDEN* — Educación con Excelencia\nContamos con Res. Min. 0234/26";
   const fecha = cobro.vencimiento ? fechaCorta(cobro.vencimiento) : "";
 
   switch (cobro.estado) {

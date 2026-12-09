@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { Suspense } from "react";
+import { BarraCarga } from "@/components/ui/BarraCarga";
 import { obtenerMapaContenido, colorDe } from "@/lib/contenido";
 
 const inter = Inter({
@@ -62,6 +64,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         className="min-h-full flex flex-col bg-white text-[#171717]"
         style={fuentePersonalizada ? { fontFamily: "'FuentePersonalizada', var(--font-inter), sans-serif" } : undefined}
       >
+        <Suspense fallback={null}>
+          <BarraCarga />
+        </Suspense>
         {children}
       </body>
     </html>

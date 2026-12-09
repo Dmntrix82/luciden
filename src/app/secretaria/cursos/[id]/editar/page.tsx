@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { actualizarCurso } from "@/lib/actions/cursos";
 import { FormularioCurso } from "@/components/admin/FormularioCurso";
+import { FormularioImagenCurso } from "@/components/admin/FormularioImagenCurso";
 import { TituloPagina } from "@/components/panel/Piezas";
 
 export const metadata: Metadata = { title: "Editar curso — Secretaría" };
@@ -32,6 +33,9 @@ export default async function PaginaEditarCursoSecretaria({ params }: { params: 
           docentes={docentes ?? []}
           textoBoton="Guardar cambios"
         />
+      </div>
+      <div className="mt-4">
+        <FormularioImagenCurso cursoId={curso.id} imagenUrl={curso.imagen_url} />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { RESOLUCION_LUCIDEN } from "@/lib/contenido-config";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
@@ -37,7 +38,7 @@ export function PantallaIntro() {
             <circle cx="50" cy="50" r="47" />
           </svg>
           <Image
-            src="/logo-luciden.png"
+            src="/logo-luciden-web.webp"
             alt=""
             width={132}
             height={132}
@@ -48,6 +49,9 @@ export function PantallaIntro() {
         </div>
         <p className="intro-nombre">Instituto LUCIDEN</p>
         <p className="intro-slogan">Educación con Excelencia</p>
+        <p className="intro-slogan" style={{ fontSize: "0.85rem", fontWeight: 700, color: "#fde68a" }}>
+          {RESOLUCION_LUCIDEN}
+        </p>
         <span className="intro-barra" />
       </div>
     </div>

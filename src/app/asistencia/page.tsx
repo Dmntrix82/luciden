@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AjusteTolerancia } from "@/components/panel/AjusteTolerancia";
+import { toleranciaActual } from "@/lib/tolerancia";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -33,6 +35,7 @@ export default async function PaginaAsistencia() {
   const rol = usuario?.perfil?.rol;
   const esPersonal = !!usuario?.perfil?.activo && !!rol && rol in ROLES_PERSONAL;
 
+  const tolerancia = esPersonal ? await toleranciaActual() : 0;
   let marcas: MarcaHoy[] = [];
   if (esPersonal) {
     const supabase = await crearClienteServidor();
@@ -76,6 +79,11 @@ export default async function PaginaAsistencia() {
             <Logo tamano="md" conSlogan claro />
           </div>
           <TecladoAsistencia />
+          {esPersonal && (
+            <div className="w-full max-w-md">
+              <AjusteTolerancia actual={tolerancia} />
+            </div>
+          )}
           {esPersonal && <PanelMarcasHoy marcas={marcas} quien={ROLES_PERSONAL[rol!]} />}
         </div>
       </div>
