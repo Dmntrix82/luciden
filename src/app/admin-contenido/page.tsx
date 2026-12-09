@@ -1,4 +1,5 @@
 import { RUTA_ASISTENCIA } from "@/lib/rutas";
+import { docentesSuspendidos } from "@/lib/docentes-estado";
 import { BotonRespaldo } from "@/components/panel/BotonRespaldo";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -44,7 +45,8 @@ export default async function PaginaDirectora() {
 
   const urgentes = filas.filter((f) => ["vencido", "vence_hoy"].includes(f.cobro.estado)).slice(0, 8);
   const marcadosIds = new Set((marcasHoy ?? []).map((m) => m.docente_id));
-  const sinMarcar = (docentes ?? []).filter((d) => !marcadosIds.has(d.id));
+  const suspendidos = await docentesSuspendidos();
+  const sinMarcar = (docentes ?? []).filter((d) => !marcadosIds.has(d.id) && !suspendidos.has(d.id));
 
   const bloques = [
     { etiqueta: "Sin acceso (vencidos)", valor: resumen.vencido, detalle: "No deben ingresar hasta pagar", tema: "rojo", icono: <IconoAlerta className="h-6 w-6" />, estado: "vencido" },

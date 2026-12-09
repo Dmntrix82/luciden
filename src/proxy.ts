@@ -53,13 +53,20 @@ export async function proxy(request: NextRequest) {
   if (user) {
     const { data: perfil, error: errorPerfil } = await supabase
       .from("perfiles")
-      .select("rol")
+      .select("rol, activo")
       .eq("id", user.id)
       .single();
     if (errorPerfil) {
       console.error("[proxy] error al leer perfil:", user.id, errorPerfil);
     }
     rol = perfil?.rol;
+    // Cuenta suspendida: se cierra la sesión y se le manda al inicio de sesión
+    if (perfil && perfil.activo === false && (pathname.startsWith("/docente") || pathname.startsWith("/secretaria") || pathname.startsWith("/admin") || pathname.startsWith("/mi-perfil"))) {
+      await supabase.auth.signOut();
+      const salida = NextResponse.redirect(new URL("/login", request.url));
+      response.cookies.getAll().forEach((c) => salida.cookies.set(c));
+      return salida;
+    }
   }
 
   const rolRequerido = Object.entries(RUTAS_POR_ROL).find(([ruta]) =>

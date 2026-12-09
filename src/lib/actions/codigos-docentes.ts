@@ -92,13 +92,19 @@ export async function registrarConCodigo(codigo: string, confirmarSalida = false
 
   const { data: docente } = await admin
     .from("docentes")
-    .select("id, nombres")
+    .select("id, nombres, perfil_id")
     .eq("codigo_asistencia", codigo)
     .maybeSingle();
 
   if (!docente) {
     await registrarFalloAsistencia(admin, ip);
     return { ok: false, mensaje: "Código incorrecto. Inténtalo otra vez." };
+  }
+
+  // Un docente suspendido (ya no trabaja en el instituto) no puede marcar
+  if (docente.perfil_id) {
+    const { data: perfil } = await admin.from("perfiles").select("activo").eq("id", docente.perfil_id).maybeSingle();
+    if (perfil && !perfil.activo) return { ok: false, mensaje: "Este código está desactivado. Habla con secretaría." };
   }
 
   const fecha = hoyBolivia();

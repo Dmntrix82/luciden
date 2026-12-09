@@ -1,5 +1,6 @@
 import "server-only";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { docentesSuspendidos } from "@/lib/docentes-estado";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { obtenerCobranza, apellidosNombres } from "@/lib/panel-datos";
 import { etiquetaMes, hoyBolivia, ultimosMeses } from "@/lib/bolivia";
@@ -130,7 +131,8 @@ export async function calcularKpis(mesPedido?: string) {
   for (let d = new Date(`${primerDia}T00:00:00Z`); d.toISOString().slice(0, 10) <= (finDeMes < hoy ? finDeMes : hoy); d.setUTCDate(d.getUTCDate() + 1)) {
     diasTranscurridos.push(((d.getUTCDay() + 6) % 7) + 1);
   }
-  const listaDocentes = docentes.map((d) => {
+  const suspendidos = await docentesSuspendidos();
+  const listaDocentes = docentes.filter((d) => !suspendidos.has(d.id)).map((d) => {
     const m = marcasMes.filter((x) => x.docente_id === d.id);
     const esperados = diasTranscurridos.filter((dia) => diasDe.get(d.id)?.has(dia)).length;
     return {

@@ -1,6 +1,8 @@
 import { RUTA_ASISTENCIA } from "@/lib/rutas";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SuspenderDocente } from "@/components/panel/SuspenderDocente";
+import { docentesSuspendidos } from "@/lib/docentes-estado";
 import { HorariosDocente } from "@/components/panel/HorariosDocente";
 import { AjusteTolerancia } from "@/components/panel/AjusteTolerancia";
 import { toleranciaActual } from "@/lib/tolerancia";
@@ -21,6 +23,7 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
   const supabase = await crearClienteServidor();
   const hoy = hoyBolivia();
   const tolerancia = await toleranciaActual();
+  const suspendidos = await docentesSuspendidos();
   const minutosAhora = minutosAhoraBolivia();
 
   const [{ data: docentes }, { data: marcas }, { data: cursos }] = await Promise.all([
@@ -87,9 +90,10 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
         <ul className="flex flex-col divide-y divide-gray-100">
           {visibles.map((d) => {
             const suyas = marcasDe(d.id);
+            const suspendido = suspendidos.has(d.id);
             const suyos = cursosPor.get(d.id) ?? [];
             return (
-              <li key={d.id} className="grid grid-cols-1 items-center gap-4 py-4 lg:grid-cols-[1.5fr_1.3fr_1fr_auto]">
+              <li key={d.id} className={`grid grid-cols-1 items-center gap-4 py-4 lg:grid-cols-[1.5fr_1.3fr_1fr_auto] ${suspendido ? "bg-rose-50/60" : ""}`}>
                 <div className="flex items-center gap-3">
                   <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br text-sm font-extrabold text-white shadow ${gradienteDe(d.nombres)}`}>
                     {iniciales(d.nombres)}
@@ -99,6 +103,7 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
                       {d.nombres}
                     </Link>
                     <p className="text-xs text-gray-500">{d.celular ?? "Sin celular"}</p>
+                    {suspendido && <span className="mt-1 inline-block rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-extrabold text-white">🚫 Suspendido: ya no trabaja aquí</span>}
                     <div className="mt-1 flex flex-wrap gap-1">
                       {suyos.length === 0 && <span className="text-xs text-gray-400">Sin cursos asignados</span>}
                       {suyos.map((c) => (
@@ -132,6 +137,7 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
                   <Link href={`/secretaria/docentes/${d.id}`} className="rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-bold text-azul-brillante hover:bg-sky-100">
                     Editar
                   </Link>
+                  <SuspenderDocente docenteId={d.id} nombre={d.nombres} suspendido={suspendido} cursos={suyos.length} />
                 </div>
               </li>
             );

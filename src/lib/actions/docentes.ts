@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { crearCuentaPersonal, deshacerCuenta } from "@/lib/usuarios-personal";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 
@@ -97,4 +98,30 @@ export async function eliminarDocente(id: string) {
 
   refrescar();
   return { exito: "Docente eliminado." };
+}
+
+/**
+ * Suspende (o reactiva) la cuenta de un docente que ya no trabaja en el instituto.
+ * Suspendido: no puede iniciar sesión, su código ya no marca asistencia y deja de contarse en los indicadores.
+ * Su historial (asistencias, cursos dictados) se conserva.
+ */
+export async function cambiarEstadoDocente(docenteId: string, suspender: boolean): Promise<{ error?: string; exito?: string }> {
+  const usuario = await obtenerUsuarioActual();
+  if (!usuario?.perfil?.activo || !["secretaria", "admin_contenido", "admin_db"].includes(usuario.perfil.rol)) {
+    return { error: "No tienes permiso para suspender docentes." };
+  }
+  const admin = crearClienteAdmin();
+  const { data: docente } = await admin.from("docentes").select("nombres, perfil_id").eq("id", docenteId).single();
+  if (!docente) return { error: "No se encontró al docente." };
+  if (!docente.perfil_id) return { error: "Este docente no tiene cuenta de acceso: no hay nada que suspender." };
+
+  const { error } = await admin.from("perfiles").update({ activo: !suspender }).eq("id", docente.perfil_id);
+  if (error) return { error: "No se pudo cambiar el estado. Inténtalo otra vez." };
+  // Además se bloquea la cuenta de acceso para que no pueda renovar su sesión
+  const { error: errorAuth } = await admin.auth.admin.updateUserById(docente.perfil_id, { ban_duration: suspender ? "876000h" : "none" });
+  if (errorAuth) console.error("[docentes] bloqueo de acceso:", errorAuth.message);
+
+  revalidatePath("/secretaria", "layout");
+  revalidatePath("/admin-contenido", "layout");
+  return { exito: suspender ? `${docente.nombres} quedó suspendido/a.` : `${docente.nombres} fue reactivado/a.` };
 }

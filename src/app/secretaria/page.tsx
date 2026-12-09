@@ -2,6 +2,7 @@ import { RUTA_ASISTENCIA } from "@/lib/rutas";
 import { BotonRespaldo } from "@/components/panel/BotonRespaldo";
 import type { Metadata } from "next";
 import { Ayuda } from "@/components/ui/Ayuda";
+import { docentesSuspendidos } from "@/lib/docentes-estado";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { obtenerCobranza, apellidosNombres, type FilaCobranza } from "@/lib/panel-datos";
@@ -81,8 +82,10 @@ export default async function PaginaInicioSecretaria() {
   const inscritos = filas.length - resumen.inactivo;
 
   const marcaPor = new Map((marcas ?? []).map((m) => [m.docente_id, m]));
-  const sinMarcar = (docentes ?? []).filter((d) => !marcaPor.has(d.id));
-  const presentes = (docentes ?? []).length - sinMarcar.length;
+  const suspendidos = await docentesSuspendidos();
+  const vigentes = (docentes ?? []).filter((d) => !suspendidos.has(d.id));
+  const sinMarcar = vigentes.filter((d) => !marcaPor.has(d.id));
+  const presentes = vigentes.length - sinMarcar.length;
 
   const pendientes = (solicitudes ?? []) as unknown as {
     id: string;
@@ -132,7 +135,7 @@ export default async function PaginaInicioSecretaria() {
         <TarjetaKpi indice={1} tema="naranja" etiqueta="Vencen hoy" ayuda="Estudiantes cuya mensualidad vence hoy. Cóbrala o avísales por WhatsApp antes de que termine el día." valor={resumen.vence_hoy} detalle="Cobrar hoy" icono={<IconoReloj className="h-6 w-6" />} href="/secretaria/estudiantes?estado=vence_hoy" />
         <TarjetaKpi indice={2} tema="amarillo" etiqueta="Por vencer" ayuda="Estudiantes cuya mensualidad vence en los próximos 3 días. Es el momento de recordárselo." valor={resumen.por_vencer} detalle="En los próximos 3 días" icono={<IconoCalendario className="h-6 w-6" />} href="/secretaria/estudiantes?estado=por_vencer" />
         <TarjetaKpi indice={3} tema="verde" etiqueta="Inscritos activos" ayuda="Estudiantes que siguen cursando (sin contar a quienes abandonaron). Debajo: cuántos están al día y cuántos cursos hay activos." valor={inscritos} detalle={`${resumen.al_dia} al día · ${totalCursos ?? 0} cursos`} icono={<IconoBirrete className="h-6 w-6" />} href="/secretaria/estudiantes" />
-        <TarjetaKpi indice={4} tema="azul" etiqueta="Docentes hoy" ayuda="Docentes que ya marcaron su asistencia hoy, sobre el total de docentes registrados." valor={`${presentes}/${(docentes ?? []).length}`} detalle="Marcaron asistencia" icono={<IconoLibro className="h-6 w-6" />} href="/secretaria/docentes" />
+        <TarjetaKpi indice={4} tema="azul" etiqueta="Docentes hoy" ayuda="Docentes que ya marcaron su asistencia hoy, sobre el total de docentes registrados." valor={`${presentes}/${vigentes.length}`} detalle="Marcaron asistencia" icono={<IconoLibro className="h-6 w-6" />} href="/secretaria/docentes" />
         <TarjetaKpi indice={5} tema="violeta" etiqueta="Solicitudes" ayuda="Materiales que pidieron los docentes (marcadores, hojas, etc.) y que aún no se entregan." valor={pendientes.length} detalle="Pendientes de docentes" icono={<IconoBolsa className="h-6 w-6" />} href="/secretaria/solicitudes" />
       </div>
 
