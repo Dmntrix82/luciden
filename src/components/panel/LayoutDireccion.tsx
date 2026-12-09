@@ -18,7 +18,7 @@ export async function LayoutDireccion({ children }: { children: React.ReactNode 
       etiqueta: "Personas",
       icono: <IconoUsuarios className="h-5 w-5" />,
       opciones: [
-        { href: "/secretaria/estudiantes", etiqueta: "Estudiantes", detalle: "Inscribir, buscar y ver sus datos", icono: "🎓", tambien: ["/admin-contenido/estudiantes"] },
+        { href: "/secretaria/estudiantes", etiqueta: "Estudiantes", detalle: "Inscribir, buscar y ver sus datos", icono: "🎓" },
         { href: "/secretaria/docentes", etiqueta: "Docentes", detalle: "Sus datos, códigos y asistencia", icono: "👩‍🏫" },
         { href: "/admin-contenido/secretarias", etiqueta: "Secretarias", detalle: "Crear cuentas y ver documentos", icono: "🗂️" },
       ],

@@ -5,8 +5,6 @@ import { crearClienteServidor } from "@/lib/supabase/server";
 import { fechaCorta, hoyBolivia } from "@/lib/bolivia";
 import { calcularCobro } from "@/lib/mora";
 import { apellidosNombres } from "@/lib/panel-datos";
-import { actualizarEstudianteSecretaria } from "@/lib/actions/secretaria";
-import { FormularioInscripcion } from "@/components/panel/FormularioInscripcion";
 import { RegistrarPago } from "@/components/panel/RegistrarPago";
 import { ContactosWhatsApp, InsigniaCobro, Seccion } from "@/components/panel/Piezas";
 import { mensajeCobro } from "@/lib/whatsapp";
@@ -55,11 +53,18 @@ export default async function PaginaFichaEstudiante({
         <Link href="/secretaria/estudiantes" className="text-sm font-bold text-azul-brillante hover:underline">
           ← Volver a estudiantes
         </Link>
+        <div className="flex flex-wrap items-center gap-2">
+        <Ayuda className="!cursor-pointer" titulo="Datos del estudiante" texto="Para ver o corregir su nombre, carnet, teléfonos y quién puede recogerlo. Aquí no se cobra.">
+          <Link href={`/secretaria/estudiantes/${id}/editar`} className="rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-azul-oscuro shadow ring-1 ring-sky-200 transition-all hover:-translate-y-0.5 active:scale-95">
+            ✏️ Ver o editar sus datos
+          </Link>
+        </Ayuda>
         <Ayuda className="!cursor-pointer" titulo="Inscribir a un curso" texto="Agrega un curso a este estudiante sin volver a escribir sus datos. La mensualidad se suma sola.">
           <Link href={`/secretaria/estudiantes/${id}/inscribir`} className="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-3 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 active:scale-95">
             📚 {estudiante.curso_id ? "Inscribir en otro curso" : "Inscribir a un curso"}
           </Link>
         </Ayuda>
+        </div>
       </div>
       {!estudiante.curso_id && (
         <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800 ring-1 ring-amber-200">Está registrado pero todavía no tiene curso. Toca el botón verde para inscribirlo.</p>
@@ -206,21 +211,6 @@ export default async function PaginaFichaEstudiante({
           </ul>
         )}
       </Seccion>
-
-      <div>
-        <h2 className="mb-3 text-xl font-extrabold text-azul-oscuro">✏️ Editar datos del estudiante</h2>
-        <FormularioInscripcion
-          esEdicion
-          accion={actualizarEstudianteSecretaria.bind(null, id)}
-          cursos={cursos ?? []}
-          hoy={hoy}
-          valores={estudiante}
-          contactosIniciales={(telefonos ?? []).map((t) => ({ numero: t.numero, etiqueta: t.etiqueta ?? "Otro" }))}
-          autorizadosIniciales={autorizados ?? []}
-          cursosExtraIniciales={idsExtra}
-          textoBoton="💾 Guardar cambios"
-        />
-      </div>
     </div>
   );
 }

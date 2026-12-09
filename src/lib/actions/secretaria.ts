@@ -330,7 +330,7 @@ export async function actualizarEstudianteSecretaria(
 
   await sincronizarRelaciones(supabase, id, f, datos.curso_id);
   refrescar(id);
-  return { exito: "Cambios guardados." };
+  return { exito: "Cambios guardados.", destino: `/secretaria/estudiantes/${id}` };
 }
 
 export async function registrarPagoSecretaria(

@@ -107,7 +107,7 @@ export default async function PaginaDirectora() {
                 style={{ animationDelay: `${i * 50}ms` }}
               >
                 <div className="min-w-0">
-                  <Link href={`/admin-contenido/estudiantes/${f.estudiante.id}`} className="font-bold text-azul-oscuro hover:underline">
+                  <Link href={`/secretaria/estudiantes/${f.estudiante.id}`} className="font-bold text-azul-oscuro hover:underline">
                     {nombreCompleto(f.estudiante)}
                   </Link>
                   <p className="text-xs text-gray-500">
