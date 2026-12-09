@@ -31,13 +31,14 @@ export async function calcularKpis(mesPedido?: string) {
   const finDeMes = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0)).toISOString().slice(0, 10);
   const primerDia = `${mes}-01`;
 
-  const [{ filas, resumen }, cursos, docentes, horarios, sueldos, pagos, asistencias, notas, marcas, extras, config] = await Promise.all([
+  const [{ filas, resumen }, cursos, docentes, horarios, sueldos, pagos, cuentasCurso, asistencias, notas, marcas, extras, config] = await Promise.all([
     obtenerCobranza(),
     todas((i, f) => admin.from("cursos").select("id, nombre, docente_id, activo, cupo_total").order("id").range(i, f)),
     todas((i, f) => admin.from("docentes").select("id, nombres").order("id").range(i, f)),
     todas((i, f) => admin.from("curso_horarios").select("curso_id, dia_semana").order("id").range(i, f)),
     admin.from("docente_sueldos").select("docente_id, monto_mensual"),
-    todas((i, f) => admin.from("pagos").select("estudiante_id, monto, fecha_pago").order("id").range(i, f)),
+    todas((i, f) => admin.from("pagos").select("estudiante_id, inscripcion_id, monto, fecha_pago").order("id").range(i, f)),
+    todas((i, f) => admin.from("inscripciones").select("*").order("id").range(i, f)),
     todas((i, f) => admin.from("asistencias").select("curso_id, estudiante_id, estado, fecha").order("id").range(i, f)),
     todas((i, f) => admin.from("calificaciones").select("curso_id, estado, nota_final").order("id").range(i, f)),
     todas((i, f) => admin.from("asistencia_docentes").select("*").gte("fecha", `${meses[0]}-01`).order("id").range(i, f)),
@@ -82,9 +83,15 @@ export async function calcularKpis(mesPedido?: string) {
   for (const f of filas) if (f.estudiante.curso_id) cursosDe.set(f.estudiante.id, new Set([f.estudiante.curso_id]));
   for (const x of extras) cursosDe.set(x.estudiante_id, (cursosDe.get(x.estudiante_id) ?? new Set()).add(x.curso_id));
   const estudiantePorId = new Map(filas.map((f) => [f.estudiante.id, f.estudiante]));
-  // Lo cobrado a cada estudiante se reparte entre sus cursos
+  // Lo cobrado a cada curso sale de sus propias cuentas (los pagos antiguos sin curso se reparten entre los cursos del estudiante)
+  const cursoDeInscripcion = new Map(cuentasCurso.map((i) => [i.id, i.curso_id]));
   const ingresoCurso = new Map<string, number>();
   for (const p of pagos) {
+    const directo = p.inscripcion_id ? cursoDeInscripcion.get(p.inscripcion_id) : undefined;
+    if (directo) {
+      ingresoCurso.set(directo, (ingresoCurso.get(directo) ?? 0) + Number(p.monto));
+      continue;
+    }
     const lista = cursosDe.get(p.estudiante_id);
     if (!lista?.size) continue;
     for (const c of lista) ingresoCurso.set(c, (ingresoCurso.get(c) ?? 0) + Number(p.monto) / lista.size);
@@ -148,7 +155,7 @@ export async function calcularKpis(mesPedido?: string) {
   const ingresoMes = (clave: string) => pagos.filter((p) => p.fecha_pago.startsWith(clave)).reduce((s, p) => s + Number(p.monto), 0);
   const cobrado = ingresoMes(mes);
   const cobradoAnterior = ingresoMes(anterior);
-  const esperado = activos.reduce((s, f) => s + Number(f.estudiante.mensualidad), 0);
+  const esperado = cuentasCurso.length > 0 ? cuentasCurso.filter((i) => i.estado === "activa").reduce((s, i) => s + Number(i.mensualidad), 0) : activos.reduce((s, f) => s + Number(f.estudiante.mensualidad), 0);
   const totalSueldos = (sueldos.data ?? []).reduce((s, x) => s + Number(x.monto_mensual), 0);
   const deuda = filas.filter((f) => f.cobro.estado === "vencido");
 

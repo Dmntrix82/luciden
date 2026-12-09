@@ -1,3 +1,4 @@
+import { RUTA_ASISTENCIA } from "@/lib/rutas";
 import { BotonRespaldo } from "@/components/panel/BotonRespaldo";
 import type { Metadata } from "next";
 import { Ayuda } from "@/components/ui/Ayuda";
@@ -97,7 +98,7 @@ export default async function PaginaInicioSecretaria() {
     { href: "/secretaria/estudiantes", titulo: "Buscar / cobrar", ayuda: "Encontrar a un estudiante, ver sus datos y cobrarle su mensualidad.", icono: <IconoUsuarios className="h-7 w-7" />, color: "from-emerald-300 to-teal-500" },
     { href: "/secretaria/docentes/nuevo", titulo: "Registrar docente", ayuda: "Dar de alta a un profesor nuevo y crearle su usuario.", icono: <IconoLibro className="h-7 w-7" />, color: "from-violet-400 to-indigo-600" },
     { href: "/secretaria/cursos/nuevo", titulo: "Crear curso", ayuda: "Abrir un curso nuevo con su precio, horario y cupos.", icono: <IconoCalendario className="h-7 w-7" />, color: "from-amber-300 to-orange-500" },
-    { href: "/asistencia?volver=secretaria", titulo: "Asistencia (tablet)", ayuda: "La pantalla donde los docentes teclean su código para marcar entrada y salida.", icono: <IconoTeclado className="h-7 w-7" />, color: "from-rose-400 to-red-500" },
+    { href: `${RUTA_ASISTENCIA}?volver=secretaria`, titulo: "Asistencia (tablet)", ayuda: "La pantalla donde los docentes teclean su código para marcar entrada y salida.", icono: <IconoTeclado className="h-7 w-7" />, color: "from-rose-400 to-red-500" },
   ];
 
   return (

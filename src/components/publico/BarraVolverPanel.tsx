@@ -1,5 +1,6 @@
 "use client";
 
+import { RUTA_ASISTENCIA } from "@/lib/rutas";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
@@ -59,7 +60,7 @@ export function BarraVolverPanel() {
         >
           <span aria-hidden>←</span> {destino.texto}
         </Link>
-        {ruta?.startsWith("/asistencia") ? (
+        {ruta?.startsWith(RUTA_ASISTENCIA) ? (
           <span className="hidden text-white/70 sm:inline">Así ven la pantalla los docentes</span>
         ) : (
           <span className="flex items-center gap-3">

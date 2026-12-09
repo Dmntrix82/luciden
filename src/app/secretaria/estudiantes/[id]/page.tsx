@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { fechaCorta, hoyBolivia } from "@/lib/bolivia";
-import { calcularCobro } from "@/lib/mora";
+import { combinarCobros, cuentasDelEstudiante, type InscripcionFila, type PagoFila } from "@/lib/cobro-cursos";
 import { apellidosNombres } from "@/lib/panel-datos";
 import { RegistrarPago } from "@/components/panel/RegistrarPago";
 import { ContactosWhatsApp, InsigniaCobro, Seccion } from "@/components/panel/Piezas";
@@ -27,25 +27,27 @@ export default async function PaginaFichaEstudiante({
   const { data: estudiante } = await supabase.from("estudiantes").select("*").eq("id", id).single();
   if (!estudiante) notFound();
 
-  const [{ data: cursos }, { data: extras }, { data: telefonos }, { data: autorizados }, { data: pagos }] =
+  const [{ data: cursos }, , { data: telefonos }, { data: autorizados }, { data: pagos }, { data: inscripciones }] =
     await Promise.all([
       supabase.from("cursos").select("id, nombre, precio_mensual").order("nombre"),
       supabase.from("estudiante_cursos").select("curso_id").eq("estudiante_id", id),
       supabase.from("estudiante_telefonos").select("*").eq("estudiante_id", id),
       supabase.from("estudiante_autorizados").select("*").eq("estudiante_id", id),
       supabase.from("pagos").select("*").eq("estudiante_id", id).order("fecha_pago", { ascending: false }),
+      supabase.from("inscripciones").select("*").eq("estudiante_id", id).order("created_at"),
     ]);
 
   const totalPagado = (pagos ?? []).reduce((s, p) => s + Number(p.monto), 0);
-  const cobro = calcularCobro(estudiante, totalPagado, hoy);
-  const idsExtra = (extras ?? []).map((x) => x.curso_id);
-  const nombresCursos = [estudiante.curso_id, ...idsExtra]
-    .map((cid) => (cursos ?? []).find((c) => c.id === cid)?.nombre)
-    .filter(Boolean) as string[];
-  const principal = (cursos ?? []).find((c) => c.id === estudiante.curso_id)?.nombre ?? null;
-  const mensualidad = Number(estudiante.mensualidad);
+  const insc = (inscripciones ?? []) as unknown as InscripcionFila[];
+  const cuentas = cuentasDelEstudiante(estudiante, insc, (pagos ?? []) as unknown as PagoFila[], hoy);
+  const cobro = combinarCobros(estudiante, cuentas, insc.length > 0);
+  const nombreCurso = (cid: string) => (cursos ?? []).find((c) => c.id === cid)?.nombre ?? "Curso";
+  const nombresCursos = cuentas.filter((c) => c.activa).map((c) => nombreCurso(c.inscripcion.curso_id));
+  const anteriores = insc.filter((i) => i.estado !== "activa" && !cuentas.some((c) => c.inscripcion.id === i.id));
+  const cursoDePago = new Map(insc.map((i) => [i.id, nombreCurso(i.curso_id)]));
+  const principal = nombresCursos.join(" y ") || null;
+  const mensualidad = cuentas.filter((c) => c.activa).reduce((s, c) => s + Number(c.inscripcion.mensualidad), 0);
   const contactos = (telefonos ?? []).map((t) => ({ numero: t.numero, etiqueta: t.etiqueta }));
-  const sugerido = cobro.montoAdeudado > 0 ? cobro.montoAdeudado : mensualidad;
 
   return (
     <div className="flex flex-col gap-6">
@@ -59,7 +61,7 @@ export default async function PaginaFichaEstudiante({
             ✏️ Ver o editar sus datos
           </Link>
         </Ayuda>
-        <Ayuda className="!cursor-pointer" titulo="Inscribir a un curso" texto="Agrega un curso a este estudiante sin volver a escribir sus datos. La mensualidad se suma sola.">
+        <Ayuda className="!cursor-pointer" titulo="Inscribir a un curso" texto="Agrega un curso a este estudiante sin volver a escribir sus datos. Cada curso lleva su propia cuenta de pagos.">
           <Link href={`/secretaria/estudiantes/${id}/inscribir`} className="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-3 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 active:scale-95">
             📚 {estudiante.curso_id ? "Inscribir en otro curso" : "Inscribir a un curso"}
           </Link>
@@ -97,7 +99,7 @@ export default async function PaginaFichaEstudiante({
           <div className="rounded-2xl bg-white p-4 text-azul-oscuro shadow-lg">
             <InsigniaCobro estado={cobro.estado} dias={cobro.diasParaVencer} />
             <p className="mt-2 text-sm text-gray-500">
-              Mensualidad: <b className="text-azul-oscuro">Bs. {mensualidad.toFixed(2)}</b>
+              Paga en total: <b className="text-azul-oscuro">Bs. {mensualidad.toFixed(2)}</b> al mes
             </p>
             {cobro.vencimiento && (
               <p className="text-sm text-gray-500">
@@ -147,7 +149,7 @@ export default async function PaginaFichaEstudiante({
           <Seccion titulo="Estado de cuenta" descripcion="Cómo van sus pagos hoy.">
             <div className="grid grid-cols-2 gap-3">
               {[
-                { t: "Mensualidad", v: `Bs. ${mensualidad.toFixed(2)}`, c: "bg-sky-50 text-azul-oscuro" },
+                { t: "Paga al mes (todos sus cursos)", v: `Bs. ${mensualidad.toFixed(2)}`, c: "bg-sky-50 text-azul-oscuro" },
                 { t: "Total pagado", v: `Bs. ${totalPagado.toFixed(2)}`, c: "bg-emerald-50 text-emerald-800" },
                 { t: "Próximo vencimiento", v: cobro.vencimiento ? fechaCorta(cobro.vencimiento) : "—", c: "bg-amber-50 text-amber-800" },
                 {
@@ -172,23 +174,34 @@ export default async function PaginaFichaEstudiante({
         </div>
 
         <div id="pago">
-          <Seccion titulo="Cobrar mensualidad" descripcion="Elige cuántos meses paga: el monto se calcula solo y el acceso se actualiza al instante.">
+          <Seccion titulo="Cobrar por curso" descripcion="Cada curso tiene su propia cuenta. Marca el curso que viene a pagar: lo que ya pagó de otro curso no se mezcla.">
             <RegistrarPago
+              // Al registrar un pago, el formulario empieza de nuevo con lo que aún falta cobrar
+              key={cuentas.map((c) => `${c.inscripcion.id}:${c.pagado}`).join("|")}
               estudianteId={id}
-              mensualidad={mensualidad}
-              sugerido={sugerido}
               hoy={hoy}
-              cobro={{
-                fecha_inicio: estudiante.fecha_inicio,
-                fecha_inscripcion: estudiante.fecha_inscripcion,
-                fecha_final: estudiante.fecha_final,
-                mensualidad,
-                estado_pago: estudiante.estado_pago,
-                abandono: estudiante.abandono,
-                ajuste_pagos: estudiante.ajuste_pagos,
-                totalPagado,
-              }}
+              cuentas={cuentas.map((c) => ({
+                id: c.inscripcion.id,
+                curso: nombreCurso(c.inscripcion.curso_id),
+                mensualidad: Number(c.inscripcion.mensualidad),
+                fecha_inicio: c.inscripcion.fecha_inicio,
+                fecha_final: c.inscripcion.fecha_final,
+                pagado: c.pagado,
+                activa: c.activa,
+              }))}
             />
+            {anteriores.length > 0 && (
+              <div className="mt-4 border-t border-gray-100 pt-3">
+                <p className="mb-1 text-xs font-bold uppercase text-gray-400">Cursos que ya no lleva</p>
+                <ul className="flex flex-col gap-1 text-sm text-gray-600">
+                  {anteriores.map((i) => (
+                    <li key={i.id}>
+                      {nombreCurso(i.curso_id)} · {i.estado === "terminada" ? "terminó" : "dejó de venir"} {i.fecha_baja ? fechaCorta(i.fecha_baja) : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </Seccion>
         </div>
       </div>
@@ -202,6 +215,7 @@ export default async function PaginaFichaEstudiante({
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <span className="text-gray-600">
                   {fechaCorta(p.fecha_pago)}
+                  {p.inscripcion_id && cursoDePago.get(p.inscripcion_id) ? ` · ${cursoDePago.get(p.inscripcion_id)}` : ""}
                   {p.mes_correspondiente ? ` · ${p.mes_correspondiente}` : ""}
                   {p.observaciones ? ` · ${p.observaciones}` : ""}
                 </span>

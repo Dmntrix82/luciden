@@ -39,8 +39,6 @@ export type Estudiante = {
   estado_pago: EstadoPago;
   abandono: boolean;
   mensualidad: number;
-  /** Corrección de pagos al cambiar la mensualidad (supabase/aplicar_inscripciones.sql). */
-  ajuste_pagos?: number;
   observaciones: string | null;
   direccion: string | null;
   correo: string | null;
@@ -308,9 +306,23 @@ export type Calificacion = {
   updated_at: string;
 };
 
+export type Inscripcion = {
+  id: string;
+  estudiante_id: string;
+  curso_id: string;
+  mensualidad: number;
+  fecha_inicio: string;
+  fecha_final: string | null;
+  estado: "activa" | "terminada" | "retirada";
+  fecha_baja: string | null;
+  created_at: string;
+};
+
 export type Pago = {
   id: string;
   estudiante_id: string;
+  /** Curso al que se pagó (cada curso tiene su propia cuenta). */
+  inscripcion_id?: string | null;
   monto: number;
   fecha_pago: string;
   mes_correspondiente: string | null;
@@ -502,6 +514,11 @@ export type Database = {
         Omit<Calificacion, "id" | "created_at" | "updated_at" | "observaciones" | "registrado_por"> &
           Partial<Pick<Calificacion, "id" | "observaciones" | "registrado_por">>,
         Partial<Omit<Calificacion, "id" | "created_at" | "updated_at">>
+      >;
+      inscripciones: Tabla<
+        Inscripcion,
+        Pick<Inscripcion, "estudiante_id" | "curso_id" | "fecha_inicio"> & Partial<Omit<Inscripcion, "estudiante_id" | "curso_id" | "fecha_inicio" | "created_at">>,
+        Partial<Omit<Inscripcion, "id" | "created_at">>
       >;
       pagos: Tabla<
         Pago,

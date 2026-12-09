@@ -1,5 +1,6 @@
 "use server";
 
+import { RUTA_ASISTENCIA } from "@/lib/rutas";
 import { revalidatePath } from "next/cache";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
@@ -20,7 +21,7 @@ export async function guardarTolerancia(minutos: number): Promise<{ error?: stri
     .from("config_sistema")
     .upsert({ clave: "tolerancia_asistencia", valor: { minutos }, updated_at: new Date().toISOString() });
   if (error) return { error: FALTA_SQL };
-  revalidatePath("/asistencia");
+  revalidatePath(RUTA_ASISTENCIA);
   revalidatePath("/secretaria", "layout");
   revalidatePath("/admin-contenido", "layout");
   return {};

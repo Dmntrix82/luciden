@@ -1,203 +1,171 @@
 "use client";
 
-import { useState } from "react";
-import { registrarPagoSecretaria } from "@/lib/actions/secretaria";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { registrarPagos } from "@/lib/actions/secretaria";
 import { useFormularioEstable } from "@/components/ui/useFormularioEstable";
-import { fechaCorta, sumarMeses } from "@/lib/bolivia";
-import { calcularCobro } from "@/lib/mora";
 import { Ayuda } from "@/components/ui/Ayuda";
+import { RetirarCurso } from "@/components/panel/RetirarCurso";
+import { fechaCorta, sumarMeses } from "@/lib/bolivia";
+import { diaAnterior } from "@/lib/cobro-cursos";
+import { calcularCobro, ETIQUETA_COBRO, ESTILO_COBRO } from "@/lib/mora";
 
 const input =
   "w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-azul-brillante focus:outline-none focus:ring-2 focus:ring-azul-brillante/30";
 
-const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-const mesAnio = (iso: string) => {
-  const [a, m] = iso.split("-").map(Number);
-  return `${MESES[m - 1]} ${a}`;
-};
-
-export interface DatosCobroEstudiante {
-  fecha_inicio: string | null;
-  fecha_inscripcion: string;
-  fecha_final: string | null;
+export interface CuentaParaCobrar {
+  /** Identificador de la inscripción (o provisional si el estudiante es anterior a las cuentas por curso). */
+  id: string;
+  curso: string;
   mensualidad: number;
-  estado_pago: string;
-  abandono: boolean;
-  ajuste_pagos?: number | null;
-  /** Total que ya pagó antes de este pago. */
-  totalPagado: number;
+  fecha_inicio: string;
+  fecha_final: string | null;
+  /** Lo ya pagado a este curso. */
+  pagado: number;
+  /** false = ya no cursa pero todavía debe. */
+  activa: boolean;
 }
 
-export function RegistrarPago({
-  estudianteId,
-  mensualidad,
-  sugerido,
-  hoy,
-  cobro,
-}: {
-  estudianteId: string;
-  mensualidad: number;
-  /** Monto sugerido (lo adeudado, o una mensualidad). */
-  sugerido: number;
-  hoy: string;
-  cobro: DatosCobroEstudiante;
-}) {
-  const { alEnviar, enProgreso, modal } = useFormularioEstable(registrarPagoSecretaria.bind(null, estudianteId));
+interface Estado {
+  marcado: boolean;
+  meses: number;
+  monto: string;
+}
 
-  // Por defecto: lo que debe, o una mensualidad
-  const mesesIniciales = mensualidad > 0 ? Math.max(1, Math.round((sugerido || mensualidad) / mensualidad)) : 1;
-  const [meses, setMeses] = useState(mesesIniciales);
-  const [monto, setMonto] = useState(String(sugerido || mensualidad || ""));
+const datosCobro = (c: CuentaParaCobrar) => ({ fecha_inicio: c.fecha_inicio, fecha_inscripcion: c.fecha_inicio, fecha_final: c.fecha_final, mensualidad: c.mensualidad, estado_pago: "activo", abandono: false });
 
-  const poner = (n: number) => {
-    const cantidad = Math.min(Math.max(1, Math.round(n)), 36);
-    setMeses(cantidad);
-    if (mensualidad > 0) setMonto((mensualidad * cantidad).toFixed(2));
+/**
+ * Cobro por curso: cada curso del estudiante es una tarjeta con su propia deuda y su propio pago.
+ * Lo que ya pagó de un curso nunca se mezcla con el otro.
+ */
+export function RegistrarPago({ estudianteId, hoy, cuentas }: { estudianteId: string; hoy: string; cuentas: CuentaParaCobrar[] }) {
+  const { alEnviar, enProgreso, modal } = useFormularioEstable(registrarPagos.bind(null, estudianteId));
+
+  const inicial = (c: CuentaParaCobrar): Estado => {
+    const cobro = calcularCobro(datosCobro(c), c.pagado, hoy);
+    const urgente = ["vencido", "vence_hoy"].includes(cobro.estado);
+    const meses = urgente ? Math.max(1, cobro.cuotasPendientes + (cobro.estado === "vence_hoy" ? 1 : 0)) : 1;
+    return { marcado: urgente, meses, monto: (meses * c.mensualidad).toFixed(2) };
+  };
+  const [estado, setEstado] = useState<Record<string, Estado>>(() => Object.fromEntries(cuentas.map((c) => [c.id, inicial(c)])));
+  const poner = (id: string, cambios: Partial<Estado>) => setEstado((e) => ({ ...e, [id]: { ...e[id], ...cambios } }));
+
+  const tarjetas = cuentas.map((c) => {
+    const e = estado[c.id];
+    const cobro = calcularCobro(datosCobro(c), c.pagado, hoy);
+    const monto = Number(e.monto);
+    const valido = e.marcado && Number.isFinite(monto) && monto > 0;
+    const despues = valido ? calcularCobro(datosCobro(c), c.pagado + monto, hoy) : null;
+    const cuotasNuevas = valido && c.mensualidad > 0 ? Math.floor((c.pagado + monto + 0.005) / c.mensualidad) - Math.floor((c.pagado + 0.005) / c.mensualidad) : 0;
+    // Periodo que cubre, con fechas exactas: desde el día en que vencía hasta el día antes del siguiente vencimiento
+    let periodo = "";
+    if (valido && cobro.vencimiento && cuotasNuevas > 0) {
+      periodo = `${fechaCorta(cobro.vencimiento)} al ${fechaCorta(diaAnterior(sumarMeses(cobro.vencimiento, cuotasNuevas)))}`;
+    }
+    return { c, e, cobro, valido, despues, cuotasNuevas, periodo, monto };
+  });
+  const pagos = tarjetas.filter((t) => t.valido).map((t) => ({ id: t.c.id, monto: t.monto, periodo: t.periodo ? `${t.c.curso}: ${t.periodo}` : "" }));
+  const total = pagos.reduce((s, p) => s + p.monto, 0);
+
+  // Los botones de «Ya no viene» abren su propia ventana: su envío no debe cobrar
+  const enviar = (ev: FormEvent<HTMLFormElement>) => {
+    if (ev.target !== ev.currentTarget) return;
+    alEnviar(ev);
   };
 
-  // Si se escribe un monto a mano, se muestra cuántas mensualidades completas cubre
-  const montoNum = Number(monto);
-  const valido = Number.isFinite(montoNum) && montoNum > 0;
-  const cuotasCubiertas = valido && mensualidad > 0 ? Math.floor((montoNum + 0.005) / mensualidad) : 0;
-  const esMultiplo = mensualidad > 0 && valido && Math.abs(montoNum - cuotasCubiertas * mensualidad) < 0.005;
-
-  // Vista previa: cómo quedará el estudiante con este pago
-  const antes = calcularCobro(cobro, cobro.totalPagado, hoy);
-  const despues = valido ? calcularCobro(cobro, cobro.totalPagado + montoNum, hoy) : null;
-  const cuotasNuevas =
-    mensualidad > 0
-      ? Math.floor((cobro.totalPagado + montoNum + 0.005) / mensualidad) - Math.floor((cobro.totalPagado + 0.005) / mensualidad)
-      : 0;
-
-  // Periodo que cubre (se guarda solo, ya no hay que escribirlo)
-  let periodo = "";
-  if (valido && antes.vencimiento && cuotasNuevas > 0) {
-    const primero = antes.vencimiento;
-    const ultimo = sumarMeses(primero, cuotasNuevas - 1);
-    periodo = cuotasNuevas === 1 ? mesAnio(primero) : `${mesAnio(primero)} a ${mesAnio(ultimo)}`;
-  }
-
   return (
-    <form onSubmit={alEnviar} noValidate className="flex flex-col gap-4">
-      <input type="hidden" name="mes_correspondiente" value={periodo} />
+    <form onSubmit={enviar} noValidate className="flex flex-col gap-4">
+      <input type="hidden" name="pagos" value={JSON.stringify(pagos)} />
 
-      {/* Cuántos meses paga */}
-      <div className="rounded-2xl bg-sky-50 p-3.5 ring-1 ring-sky-100">
-        <Ayuda
-          className="mb-2"
-          titulo="Cuántos meses paga"
-          texto="Elige por cuántas mensualidades paga: el monto se calcula solo (meses × precio mensual). También puedes escribir el monto a mano abajo."
-        >
-          <p className="text-sm font-extrabold text-azul-oscuro">¿Cuántos meses paga?</p>
-        </Ayuda>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-sky-200">
-            <button type="button" onClick={() => poner(meses - 1)} aria-label="Un mes menos" className="grid h-11 w-11 place-items-center text-xl font-extrabold text-azul-brillante transition-all hover:bg-sky-100 active:scale-90">
-              −
-            </button>
-            <input
-              type="number"
-              min={1}
-              max={36}
-              inputMode="numeric"
-              value={esMultiplo ? cuotasCubiertas : ""}
-              placeholder="—"
-              aria-label="Cantidad de meses"
-              onChange={(e) => poner(Number(e.target.value) || 1)}
-              className="h-11 w-14 border-x border-sky-100 bg-white text-center text-lg font-extrabold text-azul-oscuro focus:outline-none"
-            />
-            <button type="button" onClick={() => poner(meses + 1)} aria-label="Un mes más" className="grid h-11 w-11 place-items-center text-xl font-extrabold text-azul-brillante transition-all hover:bg-sky-100 active:scale-90">
-              +
-            </button>
-          </div>
-          {[1, 2, 3, 6, 12].map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => poner(n)}
-              className={`rounded-full px-3.5 py-2 text-sm font-extrabold transition-all active:scale-95 ${
-                esMultiplo && cuotasCubiertas === n ? "bg-azul-brillante text-white shadow-md shadow-azul-brillante/30" : "bg-white text-azul-brillante ring-1 ring-sky-200 hover:bg-sky-100"
-              }`}
-            >
-              {n} {n === 1 ? "mes" : "meses"}
-            </button>
-          ))}
-        </div>
-        {mensualidad > 0 && (
-          <p className="mt-2 text-xs font-semibold text-gray-500">
-            {esMultiplo
-              ? `${cuotasCubiertas} × Bs. ${mensualidad.toFixed(2)} = Bs. ${montoNum.toFixed(2)}`
-              : "Monto personalizado: no es un número exacto de mensualidades."}
-            {sugerido > 0 && sugerido !== mensualidad && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMonto(sugerido.toFixed(2));
-                  setMeses(Math.max(1, Math.round(sugerido / mensualidad)));
-                }}
-                className="ml-2 rounded-full bg-rose-100 px-2.5 py-1 text-rose-700"
-              >
-                Poner lo que debe · Bs. {sugerido.toFixed(0)}
-              </button>
-            )}
-          </p>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-bold text-gray-700">
-          Monto cobrado (Bs.)
-          <input
-            name="monto"
-            type="number"
-            min="0.01"
-            step="0.01"
-            required
-            value={monto}
-            onChange={(e) => {
-              setMonto(e.target.value);
-              const n = Number(e.target.value);
-              if (mensualidad > 0 && n > 0) setMeses(Math.max(1, Math.floor((n + 0.005) / mensualidad)));
-            }}
-            className={`${input} !text-lg !font-extrabold`}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-bold text-gray-700">
-          Fecha en que pagó
-          <input name="fecha_pago" type="date" defaultValue={hoy} max={hoy} required className={input} />
-        </label>
-      </div>
-
-      {/* Hasta cuándo queda pagado */}
-      {despues && (
-        <div
-          className={`entrada rounded-2xl px-4 py-3 text-sm font-semibold ring-1 ${
-            despues.estado === "vencido" ? "bg-rose-50 text-rose-800 ring-rose-200" : "bg-emerald-50 text-emerald-800 ring-emerald-200"
-          }`}
-          aria-live="polite"
-        >
-          {despues.estado === "vencido" ? (
-            <>
-              ⚠ Con este pago <b>seguiría debiendo Bs. {despues.montoAdeudado.toFixed(2)}</b> y continuaría <b>sin acceso</b> (desde el {despues.vencimiento ? fechaCorta(despues.vencimiento) : "—"}).
-            </>
-          ) : despues.vencimiento ? (
-            <>
-              ✅ Cubre <b>{cuotasNuevas > 0 ? periodo : "este monto"}</b>
-              {cuotasNuevas > 0 && ` (${cuotasNuevas} ${cuotasNuevas === 1 ? "mensualidad" : "mensualidades"})`}. Queda <b>al día hasta el {fechaCorta(despues.vencimiento)}</b>, que es cuando vence su próxima mensualidad. Su asistencia se desbloquea en las listas.
-            </>
-          ) : (
-            <>✅ Con este pago completa todo el curso. Queda al día.</>
-          )}
+      {cuentas.length === 0 && (
+        <div className="rounded-2xl bg-sky-50 p-5 text-center ring-1 ring-sky-100">
+          <p className="font-extrabold text-azul-oscuro">Todavía no está inscrito en ningún curso, así que no hay nada que cobrar.</p>
         </div>
       )}
 
-      <input name="observaciones" placeholder="Nota (opcional): efectivo, QR, transferencia…" className={input} />
-      <button
-        disabled={enProgreso}
-        className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-6 py-3.5 text-base font-extrabold text-white shadow-lg shadow-emerald-500/30 transition-all hover:-translate-y-0.5 active:scale-[0.98] disabled:bg-none disabled:bg-gray-300 disabled:shadow-none"
-      >
-        {enProgreso ? "Guardando…" : `💵 Registrar pago${valido ? ` · Bs. ${montoNum.toFixed(2)}` : ""}`}
-      </button>
+      {tarjetas.map(({ c, e, cobro, valido, despues, cuotasNuevas, periodo }) => (
+        <section key={c.id} className={`rounded-2xl p-4 ring-2 transition-colors ${e.marcado ? "bg-white ring-azul-brillante" : "bg-slate-50 ring-slate-200"}`}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="checkbox" checked={e.marcado} onChange={(ev) => poner(c.id, { marcado: ev.target.checked })} className="mt-1 h-6 w-6 accent-azul-brillante" aria-label={`Cobrar ${c.curso}`} />
+              <span>
+                <span className="block text-base font-extrabold leading-tight text-azul-oscuro">📚 {c.curso}</span>
+                <span className="block text-xs font-semibold text-gray-500">
+                  Bs. {c.mensualidad.toFixed(2)} al mes · desde el {fechaCorta(c.fecha_inicio)}
+                  {!c.activa && " · ya no viene"}
+                </span>
+              </span>
+            </label>
+            <span className={`rounded-full px-3 py-1 text-xs font-extrabold ring-1 ring-inset ${ESTILO_COBRO[cobro.estado]}`}>
+              {cobro.montoAdeudado > 0 ? `Debe Bs. ${cobro.montoAdeudado.toFixed(0)}` : cobro.vencimiento ? `${ETIQUETA_COBRO[cobro.estado]} · vence ${fechaCorta(cobro.vencimiento)}` : ETIQUETA_COBRO[cobro.estado]}
+            </span>
+          </div>
+
+          {e.marcado && (
+            <div className="entrada mt-3 flex flex-col gap-3 rounded-xl bg-sky-50 p-3 ring-1 ring-sky-100">
+              <div className="flex flex-wrap items-center gap-2">
+                <Ayuda titulo="Cuántos meses paga" texto="Elige por cuántas mensualidades de este curso paga. El monto se calcula solo; también puedes escribirlo a mano.">
+                  <span className="text-sm font-extrabold text-azul-oscuro">Meses:</span>
+                </Ayuda>
+                <div className="inline-flex items-center overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-sky-200">
+                  <button type="button" aria-label="Un mes menos" onClick={() => { const m = Math.max(1, e.meses - 1); poner(c.id, { meses: m, monto: (m * c.mensualidad).toFixed(2) }); }} className="grid h-10 w-10 place-items-center text-xl font-extrabold text-azul-brillante hover:bg-sky-100 active:scale-90">
+                    −
+                  </button>
+                  <span className="w-10 text-center text-lg font-extrabold text-azul-oscuro">{e.meses}</span>
+                  <button type="button" aria-label="Un mes más" onClick={() => { const m = Math.min(36, e.meses + 1); poner(c.id, { meses: m, monto: (m * c.mensualidad).toFixed(2) }); }} className="grid h-10 w-10 place-items-center text-xl font-extrabold text-azul-brillante hover:bg-sky-100 active:scale-90">
+                    +
+                  </button>
+                </div>
+                <label className="ml-auto flex items-center gap-2 text-sm font-bold text-gray-700">
+                  Bs.
+                  <input type="number" min="0.01" step="0.01" value={e.monto} onChange={(ev) => poner(c.id, { monto: ev.target.value })} aria-label={`Monto de ${c.curso}`} className={`${input} !w-32 !text-lg !font-extrabold`} />
+                </label>
+              </div>
+              {despues && (
+                <p className={`rounded-xl px-3 py-2 text-sm font-semibold ${despues.estado === "vencido" ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800"}`} aria-live="polite">
+                  {despues.estado === "vencido"
+                    ? `⚠ Con este monto seguiría debiendo Bs. ${despues.montoAdeudado.toFixed(2)} de este curso.`
+                    : despues.vencimiento
+                      ? `✅ ${cuotasNuevas > 0 ? `Cubre del ${periodo}. ` : ""}Su próximo pago será el ${fechaCorta(despues.vencimiento)}.`
+                      : "✅ Con esto completa todo el curso."}
+                </p>
+              )}
+            </div>
+          )}
+          {!valido && e.marcado && <p className="mt-2 text-xs font-bold text-rose-600">Escribe un monto mayor a 0.</p>}
+
+          {c.activa && (
+            <div className="mt-3 flex justify-end">
+              <RetirarCurso inscripcionId={c.id} cursoNombre={c.curso} deuda={cobro.montoAdeudado} />
+            </div>
+          )}
+        </section>
+      ))}
+
+      {cuentas.length > 0 && (
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-sm font-bold text-gray-700">
+              Fecha en que pagó
+              <input name="fecha_pago" type="date" defaultValue={hoy} max={hoy} required className={input} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm font-bold text-gray-700">
+              Nota (opcional)
+              <input name="observaciones" placeholder="Efectivo, QR, transferencia…" className={input} />
+            </label>
+          </div>
+          <button disabled={enProgreso || pagos.length === 0} className="w-full rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-6 py-3.5 text-base font-extrabold text-white shadow-lg shadow-emerald-500/30 transition-all hover:-translate-y-0.5 active:scale-[0.98] disabled:bg-none disabled:bg-gray-300 disabled:shadow-none">
+            {enProgreso ? "Guardando…" : pagos.length === 0 ? "Marca el curso que va a pagar" : `💵 Registrar pago · Bs. ${total.toFixed(2)}`}
+          </button>
+        </>
+      )}
+
+      <p className="text-center text-xs text-gray-500">
+        ¿Quiere tomar otro curso?{" "}
+        <Link href={`/secretaria/estudiantes/${estudianteId}/inscribir`} className="font-extrabold text-azul-brillante hover:underline">
+          Inscribirlo en otro curso →
+        </Link>
+      </p>
       {modal}
     </form>
   );

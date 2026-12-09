@@ -173,6 +173,7 @@ export default async function PaginaEstudiantesSecretaria({
                 <th className="pb-2 pr-3">Celular</th>
                 <th className="pb-2 pr-3"><Ayuda titulo="Mensualidad" texto="Lo que paga cada mes por sus cursos, en bolivianos.">Mensualidad</Ayuda></th>
                 <th className="pb-2 pr-3"><Ayuda titulo="Vence" texto="Fecha de su próxima mensualidad. Siempre vence el mismo día de cada mes en que empezó el curso.">Vence</Ayuda></th>
+                <th className="pb-2 pr-3">Cobrar</th>
                 <th className="pb-2"><Ayuda titulo="Estado" texto="Si está al día, por vencer, vencido (sin acceso) o inactivo. Pasa el cursor sobre cada etiqueta para ver qué significa.">Estado</Ayuda></th>
               </tr>
             </thead>
@@ -219,6 +220,11 @@ export default async function PaginaEstudiantesSecretaria({
                     </td>
                     <td className="py-3 pr-3 text-gray-700">Bs. {Number(e.mensualidad).toFixed(2)}</td>
                     <td className="py-3 pr-3 text-gray-600">{f.cobro.vencimiento ? fechaCorta(f.cobro.vencimiento) : "—"}</td>
+                    <td className="py-3 pr-3">
+                      <Link href={`/secretaria/estudiantes/${e.id}#pago`} className="whitespace-nowrap rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-md transition-all hover:-translate-y-0.5 active:scale-95">
+                        💵 Cobrar
+                      </Link>
+                    </td>
                     <td className="py-3">
                       <InsigniaCobro estado={f.cobro.estado} dias={f.cobro.diasParaVencer} />
                     </td>

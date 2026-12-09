@@ -22,14 +22,11 @@ export function ElegirCurso({
   accion,
   cursos,
   hoy,
-  mensualidadActual,
   volver,
 }: {
   accion: (prev: EstadoFormulario, f: FormData) => Promise<EstadoFormulario>;
   cursos: CursoParaInscribir[];
   hoy: string;
-  /** Lo que ya paga por los cursos que está llevando (0 si no lleva ninguno). */
-  mensualidadActual: number;
   volver: string;
 }) {
   const { alEnviar, enProgreso, modal } = useFormularioEstable(accion);
@@ -57,7 +54,7 @@ export function ElegirCurso({
               aria-pressed={activo}
               onClick={() => {
                 setElegido(c.id);
-                setMensualidad(String(mensualidadActual + c.precio));
+                setMensualidad(String(c.precio));
               }}
               className={`rounded-2xl p-4 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${activo ? "bg-azul-brillante text-white shadow-xl ring-4 ring-sky-200" : "bg-white text-azul-oscuro shadow ring-1 ring-sky-100 hover:-translate-y-0.5"}`}
             >
@@ -78,21 +75,18 @@ export function ElegirCurso({
 
       {curso && (
         <div className="entrada grid gap-4 rounded-3xl bg-white p-5 shadow-lg ring-1 ring-sky-100 sm:grid-cols-3">
-          <Ayuda bloque titulo="Cuánto pagará cada mes" texto="Es lo que pagará en total por todos sus cursos. Ya viene calculado; cámbialo solo si le hacen un descuento.">
+          <Ayuda bloque titulo="Precio de este curso" texto="Lo que pagará cada mes por ESTE curso. Los demás cursos que lleva se cobran aparte, cada uno con su propia cuenta. Cámbialo solo si le hacen un descuento.">
             <label className="flex flex-col gap-1 text-sm font-bold text-gray-700">
-              Pagará cada mes (Bs.) ⓘ
+              Pagará por este curso cada mes (Bs.) ⓘ
               <input name="mensualidad" type="number" min="0" step="0.01" value={mensualidad} onChange={(e) => setMensualidad(e.target.value)} className={campo} />
-              {mensualidadActual > 0 && <span className="text-xs font-semibold text-gray-500">Bs. {mensualidadActual} que ya paga + Bs. {curso.precio} de este curso.</span>}
             </label>
           </Ayuda>
-          {mensualidadActual === 0 && (
-            <Ayuda bloque titulo="Fecha de inicio" texto="El día en que empieza. Cada mes su mensualidad vence ese mismo día.">
-              <label className="flex flex-col gap-1 text-sm font-bold text-gray-700">
-                Empieza el ⓘ
-                <input name="fecha_inicio" type="date" defaultValue={hoy} className={campo} />
-              </label>
-            </Ayuda>
-          )}
+          <Ayuda bloque titulo="Fecha de inicio" texto="El día en que empieza este curso. Cada mes su mensualidad vence ese mismo día.">
+            <label className="flex flex-col gap-1 text-sm font-bold text-gray-700">
+              Empieza el ⓘ
+              <input name="fecha_inicio" type="date" defaultValue={hoy} className={campo} />
+            </label>
+          </Ayuda>
           <Ayuda bloque titulo="Fecha final" texto="Opcional. Cuando termina el curso; después de esa fecha ya no se le cobra.">
             <label className="flex flex-col gap-1 text-sm font-bold text-gray-700">
               Termina el (opcional) ⓘ

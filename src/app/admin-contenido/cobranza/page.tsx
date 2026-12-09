@@ -94,7 +94,7 @@ export default async function PaginaCobranza({
                     {nombreCompleto(f.estudiante)}
                   </Link>
                   <p className="text-xs text-gray-500">
-                    {f.cursoNombre ?? "Sin curso"}
+                    {f.cursos.length ? f.cursos.join(", ") : "Sin curso"}
                     {f.docenteNombre ? ` · Docente: ${f.docenteNombre}` : ""}
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-gray-600">
@@ -105,6 +105,7 @@ export default async function PaginaCobranza({
                     )}
                   </div>
                 </div>
+                <div className="flex flex-wrap items-center gap-2">
                 {["vencido", "vence_hoy", "por_vencer"].includes(f.cobro.estado) && (
                   <BotonesWhatsApp
                     contactos={f.contactos}
@@ -114,6 +115,13 @@ export default async function PaginaCobranza({
                     cobro={f.cobro}
                   />
                 )}
+                <Link
+                    href={`/secretaria/estudiantes/${f.estudiante.id}#pago`}
+                    className="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-emerald-500/30 transition-all hover:-translate-y-0.5 active:scale-95"
+                  >
+                    💵 Cobrar
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>

@@ -1,3 +1,4 @@
+import { RUTA_ASISTENCIA } from "@/lib/rutas";
 import { BotonRespaldo } from "@/components/panel/BotonRespaldo";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -111,19 +112,27 @@ export default async function PaginaDirectora() {
                     {nombreCompleto(f.estudiante)}
                   </Link>
                   <p className="text-xs text-gray-500">
-                    {f.cursoNombre ?? "Sin curso"} · Debe Bs. {f.cobro.montoAdeudado.toFixed(2)}
+                    {f.cursos.length ? f.cursos.join(", ") : "Sin curso"} · Debe Bs. {f.cobro.montoAdeudado.toFixed(2)}
                   </p>
                   <div className="mt-1.5">
                     <InsigniaCobro estado={f.cobro.estado} dias={f.cobro.diasParaVencer} />
                   </div>
                 </div>
-                <BotonesWhatsApp
-                  contactos={f.contactos}
-                  estudiante={f.estudiante.nombres}
-                  curso={f.cursoNombre}
-                  mensualidad={Number(f.estudiante.mensualidad)}
-                  cobro={f.cobro}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <BotonesWhatsApp
+                    contactos={f.contactos}
+                    estudiante={f.estudiante.nombres}
+                    curso={f.cursoNombre}
+                    mensualidad={Number(f.estudiante.mensualidad)}
+                    cobro={f.cobro}
+                  />
+                  <Link
+                    href={`/secretaria/estudiantes/${f.estudiante.id}#pago`}
+                    className="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-emerald-500/30 transition-all hover:-translate-y-0.5 active:scale-95"
+                  >
+                    💵 Cobrar
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>
@@ -174,7 +183,7 @@ export default async function PaginaDirectora() {
         <Seccion
           titulo="Docentes hoy"
           acciones={
-            <Link href="/asistencia?volver=direccion" className="inline-flex items-center gap-1.5 rounded-xl bg-azul-brillante/10 px-3 py-1.5 text-sm font-bold text-azul-brillante hover:bg-azul-brillante/20">
+            <Link href={`${RUTA_ASISTENCIA}?volver=direccion`} className="inline-flex items-center gap-1.5 rounded-xl bg-azul-brillante/10 px-3 py-1.5 text-sm font-bold text-azul-brillante hover:bg-azul-brillante/20">
               <IconoTeclado className="h-4 w-4" /> Pantalla de asistencia
             </Link>
           }

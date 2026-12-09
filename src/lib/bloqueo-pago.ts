@@ -1,6 +1,7 @@
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { hoyBolivia } from "@/lib/bolivia";
-import { calcularCobro } from "@/lib/mora";
+import { combinarCobros, cuentasDelEstudiante, type InscripcionFila, type PagoFila } from "@/lib/cobro-cursos";
+import { todasLasFilas } from "@/lib/paginar";
 
 export interface Bloqueo {
   /** Fecha desde la que debía haber pagado (la mensualidad vencida más antigua). */
@@ -22,19 +23,16 @@ export async function estudiantesBloqueados(ids: string[]): Promise<Map<string, 
   const admin = crearClienteAdmin();
   const hoy = hoyBolivia();
 
-  const [{ data: estudiantes }, { data: pagos }] = await Promise.all([
-    admin
-      .from("estudiantes")
-      .select("*")
-      .in("id", ids),
-    admin.from("pagos").select("estudiante_id, monto").in("estudiante_id", ids).limit(50000),
+  const [{ data: estudiantes }, { data: pagos }, { data: inscripciones }] = await Promise.all([
+    admin.from("estudiantes").select("*").in("id", ids),
+    todasLasFilas((i, f) => admin.from("pagos").select("estudiante_id, inscripcion_id, monto").in("estudiante_id", ids).order("id").range(i, f)),
+    todasLasFilas((i, f) => admin.from("inscripciones").select("*").in("estudiante_id", ids).order("id").range(i, f)),
   ]);
-
-  const pagado = new Map<string, number>();
-  for (const p of pagos ?? []) pagado.set(p.estudiante_id, (pagado.get(p.estudiante_id) ?? 0) + Number(p.monto));
+  const insc = inscripciones as unknown as InscripcionFila[];
+  const pagosFila = pagos as unknown as PagoFila[];
 
   for (const e of estudiantes ?? []) {
-    const cobro = calcularCobro(e, pagado.get(e.id) ?? 0, hoy);
+    const cobro = combinarCobros(e, cuentasDelEstudiante(e, insc, pagosFila, hoy), insc.some((i) => i.estudiante_id === e.id));
     if (cobro.accesoBloqueado && cobro.vencimiento) {
       resultado.set(e.id, { vencimiento: cobro.vencimiento, dias: Math.abs(cobro.diasParaVencer ?? 0) });
     }

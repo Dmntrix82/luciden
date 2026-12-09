@@ -1,3 +1,4 @@
+import { RUTA_ASISTENCIA } from "@/lib/rutas";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -32,7 +33,7 @@ export default async function PaginaDocentesDirectora() {
         descripcion="Su sueldo, su código para marcar asistencia y cómo le va con sus alumnos. Deja el cursor quieto sobre algo para saber qué significa."
         acciones={
           <Link
-            href="/asistencia?volver=direccion"
+            href={`${RUTA_ASISTENCIA}?volver=direccion`}
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-400 px-4 py-2.5 text-sm font-bold text-azul-oscuro shadow-lg shadow-amber-400/30 transition-all hover:-translate-y-0.5 active:scale-95"
           >
             <IconoTeclado className="h-5 w-5" /> Abrir pantalla de asistencia (tablet)

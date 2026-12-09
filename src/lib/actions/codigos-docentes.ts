@@ -1,5 +1,6 @@
 "use server";
 
+import { RUTA_ASISTENCIA } from "@/lib/rutas";
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
@@ -75,7 +76,6 @@ export interface ResultadoMarcado {
  */
 export async function registrarConCodigo(codigo: string, confirmarSalida = false): Promise<ResultadoMarcado> {
   if (!/^\d{4}$/.test(codigo)) return { ok: false, mensaje: "El código tiene 4 números." };
-
   let admin;
   try {
     admin = crearClienteAdmin();
@@ -191,7 +191,7 @@ export async function eliminarMarcaDocente(
       : await admin.from("asistencia_docentes").delete().eq("id", marcaId);
   if (error) return { error: "No se pudo corregir la marca. Intenta de nuevo." };
 
-  revalidatePath("/asistencia");
+  revalidatePath(RUTA_ASISTENCIA);
   revalidatePath("/secretaria", "layout");
   revalidatePath("/admin-contenido", "layout");
   return {};

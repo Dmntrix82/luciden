@@ -14,10 +14,8 @@ export const metadata: Metadata = { title: "Datos del estudiante — Secretaría
 export default async function PaginaEditarEstudiante({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await crearClienteServidor();
-  const [{ data: estudiante }, { data: cursos }, { data: extras }, { data: telefonos }, { data: autorizados }] = await Promise.all([
+  const [{ data: estudiante }, { data: telefonos }, { data: autorizados }] = await Promise.all([
     supabase.from("estudiantes").select("*").eq("id", id).single(),
-    supabase.from("cursos").select("id, nombre, precio_mensual").order("nombre"),
-    supabase.from("estudiante_cursos").select("curso_id").eq("estudiante_id", id),
     supabase.from("estudiante_telefonos").select("*").eq("estudiante_id", id),
     supabase.from("estudiante_autorizados").select("*").eq("estudiante_id", id),
   ]);
@@ -28,16 +26,15 @@ export default async function PaginaEditarEstudiante({ params }: { params: Promi
       <Link href={`/secretaria/estudiantes/${id}`} className="text-sm font-bold text-azul-brillante hover:underline">
         ← Volver a sus pagos
       </Link>
-      <TituloPagina titulo={`Datos de ${apellidosNombres(estudiante)}`} descripcion="Corrige o completa su información y toca «Guardar cambios»." />
+      <TituloPagina titulo={`Datos de ${apellidosNombres(estudiante)}`} descripcion="Corrige o completa su información y toca «Guardar cambios». Los cursos y los pagos se manejan en su ficha." />
       <FormularioInscripcion
         esEdicion
         accion={actualizarEstudianteSecretaria.bind(null, id)}
-        cursos={cursos ?? []}
+        cursos={[]}
         hoy={hoyBolivia()}
         valores={estudiante}
         contactosIniciales={(telefonos ?? []).map((t) => ({ numero: t.numero, etiqueta: t.etiqueta ?? "Otro" }))}
         autorizadosIniciales={autorizados ?? []}
-        cursosExtraIniciales={(extras ?? []).map((x) => x.curso_id)}
         textoBoton="💾 Guardar cambios"
         volver={`/secretaria/estudiantes/${id}`}
       />

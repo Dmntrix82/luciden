@@ -1,6 +1,8 @@
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { hoyBolivia } from "@/lib/bolivia";
-import { calcularCobro, type CobroEstudiante } from "@/lib/mora";
+import { cuentasDelEstudiante, combinarCobros, type InscripcionFila, type PagoFila } from "@/lib/cobro-cursos";
+import { todasLasFilas } from "@/lib/paginar";
+import type { CobroEstudiante } from "@/lib/mora";
 import type { Estudiante, EstudianteTelefono } from "@/types/database";
 
 export interface FilaCobranza {
@@ -35,11 +37,13 @@ export async function obtenerCobranza(): Promise<{
   const supabase = await crearClienteServidor();
   const hoy = hoyBolivia();
 
-  const [{ data: estudiantes, error: errorEstudiantes }, { data: pagos }, { data: telefonos }, { data: extras }] = await Promise.all([
-    supabase.from("estudiantes").select("*, cursos!estudiantes_curso_id_fkey(nombre, docentes(nombres))").limit(5000),
-    supabase.from("pagos").select("estudiante_id, monto").limit(20000),
-    supabase.from("estudiante_telefonos").select("*").limit(20000),
-    supabase.from("estudiante_cursos").select("estudiante_id, cursos(nombre)").limit(20000),
+  // Las consultas se piden por tandas: con más de 1000 filas, los pagos incompletos harían aparecer deudas falsas
+  const [{ data: estudiantes, error: errorEstudiantes }, { data: pagos }, { data: telefonos }, { data: extras }, { data: inscripciones }] = await Promise.all([
+    todasLasFilas((i, f) => supabase.from("estudiantes").select("*, cursos!estudiantes_curso_id_fkey(nombre, docentes(nombres))").order("id").range(i, f)),
+    todasLasFilas((i, f) => supabase.from("pagos").select("estudiante_id, inscripcion_id, monto").order("id").range(i, f)),
+    todasLasFilas((i, f) => supabase.from("estudiante_telefonos").select("*").order("id").range(i, f)),
+    todasLasFilas((i, f) => supabase.from("estudiante_cursos").select("estudiante_id, cursos(nombre)").order("estudiante_id").range(i, f)),
+    todasLasFilas((i, f) => supabase.from("inscripciones").select("*").order("id").range(i, f)),
   ]);
 
   const extrasPorEstudiante = new Map<string, string[]>();
@@ -62,6 +66,8 @@ export async function obtenerCobranza(): Promise<{
     contactosPorEstudiante.set(t.estudiante_id, lista);
   }
 
+  const insc = (inscripciones ?? []) as unknown as InscripcionFila[];
+  const pagosFila = (pagos ?? []) as unknown as PagoFila[];
   const resumen: ResumenCobranza = { vencido: 0, vence_hoy: 0, por_vencer: 0, al_dia: 0, inactivo: 0, montoVencido: 0 };
 
   const filas: FilaCobranza[] = (estudiantes ?? []).map((fila) => {
@@ -69,7 +75,8 @@ export async function obtenerCobranza(): Promise<{
       cursos: { nombre: string; docentes: { nombres: string } | null } | null;
     };
     const totalPagado = pagadoPorEstudiante.get(estudiante.id) ?? 0;
-    const cobro = calcularCobro(estudiante, totalPagado, hoy);
+    const cuentas = cuentasDelEstudiante(estudiante, insc, pagosFila, hoy);
+    const cobro = combinarCobros(estudiante, cuentas, insc.some((i) => i.estudiante_id === estudiante.id));
     resumen[cobro.estado]++;
     if (cobro.estado === "vencido") resumen.montoVencido += cobro.montoAdeudado;
     return {

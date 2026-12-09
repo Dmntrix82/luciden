@@ -1,3 +1,4 @@
+import { RUTA_ASISTENCIA } from "@/lib/rutas";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HorariosDocente } from "@/components/panel/HorariosDocente";
@@ -56,7 +57,7 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
         acciones={
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/asistencia?volver=secretaria"
+              href={`${RUTA_ASISTENCIA}?volver=secretaria`}
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-400 px-4 py-3 text-sm font-extrabold text-azul-oscuro shadow-lg shadow-amber-400/30 transition-all hover:-translate-y-0.5 active:scale-95"
             >
               <IconoTeclado className="h-5 w-5" /> Pantalla de asistencia

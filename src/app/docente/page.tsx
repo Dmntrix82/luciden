@@ -56,10 +56,6 @@ export default async function PaginaDocente() {
 
       {!editor && <Mensaje tipo="info" texto="Tu contrato venció. Puedes ver tus cursos pero no registrar asistencia hasta que se reactive tu cuenta." />}
 
-      <Link href="/asistencia" className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 px-4 text-base font-extrabold text-azul-oscuro shadow-lg shadow-amber-400/30 active:scale-[0.98]">
-        🕒 Marcar mi entrada o salida
-      </Link>
-
       <div className="grid gap-3 sm:grid-cols-2">
         {(cursos ?? []).map((curso) => {
           const lista = horariosPorCurso.get(curso.id) ?? [];

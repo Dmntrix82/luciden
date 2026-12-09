@@ -14,6 +14,7 @@ const TABLAS: [string, string, boolean?][] = [
   ["estudiante_telefonos", "Teléfonos"],
   ["estudiante_autorizados", "Autorizados"],
   ["estudiante_cursos", "Cursos adicionales"],
+  ["inscripciones", "Cursos por estudiante"],
   ["pagos", "Pagos"],
   ["cursos", "Cursos"],
   ["curso_horarios", "Horarios de cursos"],

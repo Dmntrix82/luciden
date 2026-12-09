@@ -24,7 +24,6 @@ interface DatosCobro {
   mensualidad: number;
   estado_pago: string;
   abandono: boolean;
-  ajuste_pagos?: number | null;
 }
 
 /**
@@ -49,7 +48,6 @@ export function calcularCobro(est: DatosCobro, totalPagado: number, hoy: string)
   if (mensualidad <= 0) {
     return { estado: "al_dia", vencimiento: null, diasParaVencer: null, cuotasPendientes: 0, montoAdeudado: 0, accesoBloqueado: false };
   }
-  totalPagado += Number(est.ajuste_pagos ?? 0);
   const cuotasPagadas = mensualidad > 0 ? Math.floor((totalPagado + 0.005) / mensualidad) : 0;
 
   const dentroDeCurso = (venc: string) => !est.fecha_final || venc <= est.fecha_final;
@@ -108,21 +106,3 @@ export const ESTILO_COBRO: Record<EstadoCobro, string> = {
   inactivo: "bg-gray-100 text-gray-500 ring-gray-200",
 };
 
-/**
- * Al cambiar la mensualidad (p. ej. por un curso más), los meses ya transcurridos y pagados deben
- * seguir pagados. Devuelve la nueva corrección; lo adelantado se aplica al precio nuevo.
- */
-export function ajusteAlCambiarMensualidad(est: DatosCobro, totalPagado: number, nueva: number, hoy: string): number {
-  const anterior = Number(est.mensualidad) || 0;
-  const ajuste = Number(est.ajuste_pagos ?? 0);
-  if (anterior <= 0 || nueva === anterior) return ajuste;
-  const inicio = est.fecha_inicio ?? est.fecha_inscripcion;
-  const pagadas = Math.floor((totalPagado + ajuste + 0.005) / anterior);
-  let transcurridas = 0;
-  while (transcurridas < pagadas) {
-    const vence = sumarMeses(inicio, transcurridas);
-    if (vence > hoy || (est.fecha_final && vence > est.fecha_final)) break;
-    transcurridas++;
-  }
-  return Math.round((ajuste + transcurridas * (nueva - anterior)) * 100) / 100;
-}

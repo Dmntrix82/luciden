@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cerrarSesion } from "@/lib/actions/auth";
+import { BotonSalir } from "@/components/docente/BotonSalir";
 import { Logo } from "@/components/ui/Logo";
 import { NavDocente } from "@/components/docente/NavDocente";
 
@@ -12,11 +12,7 @@ export default function LayoutDocente({ children }: { children: React.ReactNode 
           <Link href="/docente">
             <Logo tamano="sm" claro />
           </Link>
-          <form action={cerrarSesion}>
-            <button type="submit" className="rounded-xl bg-white/15 px-3.5 py-2 text-sm font-extrabold text-white ring-1 ring-white/30 active:scale-95">
-              Salir
-            </button>
-          </form>
+          <BotonSalir />
         </div>
       </header>
       <NavDocente />

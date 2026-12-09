@@ -7,6 +7,7 @@ import { iniciarSesion, type EstadoLogin } from "@/lib/actions/auth";
 import { OsoPolar, type EstadoOso, type Mirada } from "@/components/auth/OsoPolar";
 
 const inicial: EstadoLogin = {};
+const CLAVE_USUARIO = "luciden-usuario";
 
 const claseInput =
   "peer h-12 w-full rounded-xl border-2 border-transparent bg-sky-50 pl-11 pr-11 text-[15px] text-gray-900 outline-none transition-all placeholder:text-gray-400 focus:border-azul-brillante focus:bg-white focus:shadow-[0_0_0_4px_rgba(2,80,206,0.12)]";
@@ -20,6 +21,9 @@ export function FormularioLogin() {
   const medallon = useRef<HTMLDivElement>(null);
   const tarjeta = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement | null>(null);
+  const usuarioRef = useRef<HTMLInputElement>(null);
+  const claveRef = useRef<HTMLInputElement>(null);
+  const [recordar, setRecordar] = useState(true);
   const lienzo = useRef<HTMLCanvasElement | null>(null);
   // Cuando el usuario vuelve a tocar un campo, el oso deja de estar triste.
   const [errorVisto, setErrorVisto] = useState<EstadoLogin | null>(null);
@@ -34,11 +38,32 @@ export function FormularioLogin() {
   else if (foco === "password") oso = visible ? "peek" : "password";
   else if (foco === "usuario") oso = "email";
 
+  // Se recuerda el usuario en este dispositivo: al volver solo falta la contraseña
+  useEffect(() => {
+    try {
+      const guardado = window.localStorage.getItem(CLAVE_USUARIO);
+      if (guardado && usuarioRef.current) {
+        usuarioRef.current.value = guardado;
+        claveRef.current?.focus();
+      }
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, []);
+
   // Tras el éxito, el oso sonríe un momento y luego se abre el panel.
   useEffect(() => {
     if (!estado.destino) return;
+    try {
+      const escrito = usuarioRef.current?.value.trim();
+      if (recordar && escrito) window.localStorage.setItem(CLAVE_USUARIO, escrito);
+      else window.localStorage.removeItem(CLAVE_USUARIO);
+    } catch {
+      /* sin almacenamiento */
+    }
     const t = setTimeout(() => router.replace(estado.destino!), 1100);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado.destino, router]);
 
   const tocarCampo = () => setErrorVisto(estado);
@@ -147,6 +172,7 @@ export function FormularioLogin() {
         <form action={accion} className="mt-3 flex flex-col gap-3">
           <div className="relative">
             <input
+              ref={usuarioRef}
               name="identificador"
               type="text"
               required
@@ -170,6 +196,7 @@ export function FormularioLogin() {
 
           <div className="relative">
             <input
+              ref={claveRef}
               name="password"
               type={visible ? "text" : "password"}
               required
@@ -205,6 +232,11 @@ export function FormularioLogin() {
               </svg>
             </button>
           </div>
+
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-gray-600">
+            <input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} className="h-4 w-4 accent-azul-brillante" />
+            Recordar mi usuario en este celular o computadora
+          </label>
 
           <div className="flex min-h-5 items-center justify-between gap-2 text-sm">
             <span className={`font-semibold text-red-600 transition-opacity ${hayError ? "opacity-100" : "opacity-0"}`} role="alert">
