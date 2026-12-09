@@ -13,10 +13,10 @@ import { FormularioCambiarContrasena } from "@/components/perfil/FormularioCambi
 export const metadata: Metadata = { title: "Mi perfil — Instituto LUCIDEN" };
 
 const QUE_PUEDES_HACER: Record<string, string[]> = {
-  secretaria: ["Inscribir estudiantes y cobrar mensualidades", "Registrar docentes y crear cursos", "Anotar asistencias del cuaderno", "Editar los textos de la página pública"],
-  admin_contenido: ["Ver cobranza, indicadores y docentes", "Anotar o corregir asistencias", "Editar los textos de la página pública", "Revisar a los estudiantes y sus pagos"],
+  secretaria: ["Registrar estudiantes, inscribirlos en cursos y cobrar", "Registrar docentes y crear cursos", "Armar horarios y atender los pedidos de los docentes", "Editar los textos de la página pública"],
+  admin_contenido: ["Ver indicadores, cobranza y docentes", "Crear cuentas de secretarias y docentes", "Hacer todo lo que hace la secretaría", "Editar los textos de la página pública"],
   admin_db: ["Crear y administrar todas las cuentas", "Restablecer contraseñas", "Gestionar cursos y estudiantes", "Revisar el historial de cambios"],
-  docente: ["Pasar lista en tus cursos", "Marcar tu asistencia con tu código", "Registrar notas finales", "Pedir materiales a secretaría"],
+  docente: ["Pasar lista en tus cursos", "Pedir materiales a secretaría y ver su respuesta", "Cambiar tu foto, tus datos y tu contraseña"],
 };
 
 export default async function PaginaMiPerfil() {
