@@ -36,7 +36,7 @@ export function TecladoAsistencia() {
   function mostrar(r: ResultadoMarcado) {
     setResultado(r);
     if (temporizador.current) clearTimeout(temporizador.current);
-    temporizador.current = setTimeout(() => setResultado(null), r.tipo === "entrada" ? 6000 : 4500);
+    temporizador.current = setTimeout(() => setResultado(null), r.tipo === "entrada" ? 8000 : 4500);
   }
 
   function enviar(valor: string, confirmarSalida = false) {
@@ -171,6 +171,7 @@ export function TecladoAsistencia() {
           {resultado.nombre && <p className="text-2xl font-extrabold">{resultado.nombre}</p>}
           <p className="text-xl font-bold">{resultado.mensaje}</p>
           {resultado.hora && <p className="font-mono text-3xl font-bold">{resultado.hora}</p>}
+          {resultado.clase && <p className="max-w-sm text-base font-bold leading-snug text-white">📚 {resultado.clase}</p>}
           {resultado.puntualidad && <p className="rounded-2xl bg-white px-4 py-2 text-lg font-extrabold text-azul-oscuro">{resultado.puntualidad}</p>}
           {resultado.tipo === "entrada" && <p className="mt-2 text-sm font-semibold text-white/90">Al irte, ingresa tu código otra vez para marcar la salida.</p>}
         </div>

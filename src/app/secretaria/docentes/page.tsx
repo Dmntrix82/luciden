@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { HorariosDocente } from "@/components/panel/HorariosDocente";
 import { AjusteTolerancia } from "@/components/panel/AjusteTolerancia";
 import { toleranciaActual } from "@/lib/tolerancia";
 import { crearClienteServidor } from "@/lib/supabase/server";
@@ -23,11 +24,21 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
 
   const [{ data: docentes }, { data: marcas }, { data: cursos }] = await Promise.all([
     supabase.from("docentes").select("id, nombres, celular, codigo_asistencia, fecha_final").order("nombres"),
-    supabase.from("asistencia_docentes").select("docente_id, hora_llegada, hora_salida, origen").eq("fecha", hoy),
-    supabase.from("cursos").select("nombre, docente_id"),
+    supabase.from("asistencia_docentes").select("docente_id, hora_llegada, hora_salida, origen").eq("fecha", hoy).order("hora_llegada"),
+    supabase.from("cursos").select("id, nombre, docente_id, activo").order("nombre"),
   ]);
+  const { data: horarios } = await supabase.from("curso_horarios").select("id, curso_id, dia_semana, hora_inicio, hora_fin").order("dia_semana");
 
-  const marcaPor = new Map((marcas ?? []).map((m) => [m.docente_id, m]));
+  const marcasDe = (id: string) => (marcas ?? []).filter((m) => m.docente_id === id);
+  const horariosDe = (id: string) =>
+    (cursos ?? [])
+      .filter((c) => c.docente_id === id)
+      .map((c) => ({
+        id: c.id,
+        nombre: c.nombre,
+        activo: c.activo,
+        clases: (horarios ?? []).filter((h) => h.curso_id === c.id).map((h) => ({ id: h.id, dia: h.dia_semana, inicio: h.hora_inicio.slice(0, 5), fin: h.hora_fin.slice(0, 5) })),
+      }));
   const cursosPor = new Map<string, string[]>();
   for (const c of cursos ?? []) {
     if (!c.docente_id) continue;
@@ -74,7 +85,7 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
       <Seccion titulo={`${visibles.length} docente(s)`} descripcion="El código es único por docente y no se puede repetir.">
         <ul className="flex flex-col divide-y divide-gray-100">
           {visibles.map((d) => {
-            const m = marcaPor.get(d.id);
+            const suyas = marcasDe(d.id);
             const suyos = cursosPor.get(d.id) ?? [];
             return (
               <li key={d.id} className="grid grid-cols-1 items-center gap-4 py-4 lg:grid-cols-[1.5fr_1.3fr_1fr_auto]">
@@ -103,12 +114,20 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
                 </div>
                 <div>
                   <Ayuda className="mb-1" titulo="Hoy" texto="La hora a la que marcó hoy. Con segundos si marcó con su código en la tablet; sin segundos y con «cuaderno» si la secretaria la anotó a mano."><p className="text-xs font-bold uppercase text-gray-400">Hoy</p></Ayuda>
-                  <p className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${m ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
-                    {m ? `Entrada ${horaMarca(m.hora_llegada, m.origen)}${m.hora_salida ? ` · Salida ${horaMarca(m.hora_salida, m.origen)}` : ""}${m.origen === "manual" ? " · cuaderno" : ""}` : "Aún no marcó"}
-                  </p>
+                  <div className="flex flex-col items-start gap-1">
+                    {suyas.length === 0 && <p className="rounded-full bg-gray-100 px-3 py-1 text-xs font-bold text-gray-500">Aún no marcó</p>}
+                    {suyas.map((m) => (
+                      <p key={m.hora_llegada} className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
+                        Entrada {horaMarca(m.hora_llegada, m.origen)}
+                        {m.hora_salida ? ` · Salida ${horaMarca(m.hora_salida, m.origen)}` : ""}
+                        {m.origen === "manual" ? " · cuaderno" : ""}
+                      </p>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <BotonAsistenciaManual docenteId={d.id} nombre={d.nombres} hoy={hoy} minutosAhora={minutosAhora} yaMarcado={!!m} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <HorariosDocente docenteId={d.id} nombre={d.nombres} cursos={horariosDe(d.id)} />
+                  <BotonAsistenciaManual docenteId={d.id} nombre={d.nombres} hoy={hoy} minutosAhora={minutosAhora} yaMarcado={suyas.length > 0} />
                   <Link href={`/secretaria/docentes/${d.id}`} className="rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-bold text-azul-brillante hover:bg-sky-100">
                     Editar
                   </Link>

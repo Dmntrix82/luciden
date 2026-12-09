@@ -62,6 +62,8 @@ export interface ResultadoMarcado {
   tipo?: "entrada" | "salida";
   hora?: string;
   puntualidad?: string;
+  /** Clase o turno reconocido. */
+  clase?: string;
   /** Ya marcó la entrada: hay que preguntarle si quiere marcar la salida. Trae la hora de esa entrada. */
   preguntarSalida?: string;
 }
@@ -102,45 +104,59 @@ export async function registrarConCodigo(codigo: string, confirmarSalida = false
   const fecha = hoyBolivia();
   const hora = horaBolivia();
 
-  const { data: existente } = await admin
-    .from("asistencia_docentes")
-    .select("id, hora_llegada, hora_salida")
-    .eq("docente_id", docente.id)
-    .eq("fecha", fecha)
-    .maybeSingle();
+  // Turno que toca ahora (si falta ejecutar aplicar_clases.sql, se sigue marcando una vez por día)
+  const [{ data: turnos, error: sinTurnos }, { data: marcasHoy }] = await Promise.all([
+    admin.rpc("bloque_docente", { p_docente: docente.id, p_fecha: fecha, p_hora: hora }),
+    admin.from("asistencia_docentes").select("*").eq("docente_id", docente.id).eq("fecha", fecha).order("hora_llegada"),
+  ]);
+  const turno = sinTurnos ? undefined : (turnos?.[0] ?? null);
+  const marcas = marcasHoy ?? [];
+  const abierta = [...marcas].reverse().find((m) => !m.hora_salida);
+  const delTurno = turno === undefined ? marcas[0] : marcas.find((m) => (m.programada_entrada ?? null) === (turno?.inicio ?? null));
 
-  if (!existente) {
-    const { data: marca, error } = await admin
-      .from("asistencia_docentes")
-      .insert({ docente_id: docente.id, fecha, hora_llegada: hora, origen: "codigo" })
-      .select("*")
-      .single();
-    if (error) return { ok: false, mensaje: "No se pudo registrar. Avisa a secretaría." };
-    revalidatePath("/secretaria", "layout");
-    revalidatePath("/admin-contenido", "layout");
-    const puntualidad =
-      marca?.estado_llegada === "tarde"
-        ? `Llegaste ${tiempo(marca.minutos_atraso ?? 0)} tarde`
-        : marca?.estado_llegada === "temprano"
-          ? "¡Llegaste temprano!"
-          : marca?.estado_llegada === "a_tiempo"
-            ? "Llegaste a tiempo"
-            : undefined;
-    return { ok: true, tipo: "entrada", nombre: docente.nombres, hora, puntualidad, mensaje: "Entrada registrada" };
-  }
-
-  if (!existente.hora_salida) {
+  // Con una entrada sin salida, volver a marcar es salida, salvo que ya toque otro turno
+  const tocaOtroTurno = !!turno && !!abierta && turno.inicio !== abierta.programada_entrada && minutosDe(hora) >= minutosDe(turno.inicio) - 30;
+  if (abierta && !tocaOtroTurno) {
     if (confirmarSalida !== true) {
-      return { ok: false, nombre: docente.nombres, preguntarSalida: existente.hora_llegada.slice(0, 8), mensaje: "Ya marcaste tu entrada hoy." };
+      return { ok: false, nombre: docente.nombres, preguntarSalida: abierta.hora_llegada.slice(0, 8), mensaje: "Ya marcaste tu entrada." };
     }
-    const { error } = await admin.from("asistencia_docentes").update({ hora_salida: hora }).eq("id", existente.id);
+    const { error } = await admin.from("asistencia_docentes").update({ hora_salida: hora }).eq("id", abierta.id);
     if (error) return { ok: false, mensaje: "No se pudo registrar la salida." };
-    revalidatePath("/secretaria", "layout");
-    revalidatePath("/admin-contenido", "layout");
-    return { ok: true, tipo: "salida", nombre: docente.nombres, hora, mensaje: "Salida registrada" };
+    refrescarPaneles();
+    return { ok: true, tipo: "salida", nombre: docente.nombres, hora, clase: abierta.clases ?? undefined, mensaje: "Salida registrada" };
   }
 
-  return { ok: false, nombre: docente.nombres, mensaje: "Hoy ya registraste tu entrada y tu salida." };
+  if (delTurno) return { ok: false, nombre: docente.nombres, mensaje: "Ya registraste tu entrada y tu salida de este turno." };
+
+  const { data: marca, error } = await admin
+    .from("asistencia_docentes")
+    .insert({ docente_id: docente.id, fecha, hora_llegada: hora, origen: "codigo" })
+    .select("*")
+    .single();
+  if (error) return { ok: false, mensaje: "No se pudo registrar. Avisa a secretaría." };
+  refrescarPaneles();
+
+  const puntualidad =
+    marca?.estado_llegada === "tarde"
+      ? `Llegaste ${tiempo(marca.minutos_atraso ?? 0)} tarde`
+      : marca?.estado_llegada === "temprano"
+        ? "¡Llegaste temprano!"
+        : marca?.estado_llegada === "a_tiempo"
+          ? "Llegaste a tiempo"
+          : undefined;
+  const clase = turno?.clases
+    ? `Tu clase ${minutosDe(hora) >= minutosDe(turno.inicio) ? "empezó" : "empieza"} a las ${turno.inicio.slice(0, 5)}: ${turno.clases}`
+    : turno === null
+      ? "Hoy no tienes clases en el horario."
+      : undefined;
+  return { ok: true, tipo: "entrada", nombre: docente.nombres, hora, puntualidad, clase, mensaje: "¡Bienvenido/a! Entrada registrada" };
+}
+
+const minutosDe = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+
+function refrescarPaneles() {
+  revalidatePath("/secretaria", "layout");
+  revalidatePath("/admin-contenido", "layout");
 }
 
 /**

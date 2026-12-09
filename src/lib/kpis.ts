@@ -129,7 +129,7 @@ export async function calcularKpis(mesPedido?: string) {
     return {
       id: d.id,
       nombre: d.nombres,
-      marcas: m.length,
+      marcas: new Set(m.map((x) => x.fecha)).size,
       esperados,
       tarde: m.filter((x) => x.estado_llegada === "tarde").length,
       temprano: m.filter((x) => x.estado_llegada === "temprano").length,

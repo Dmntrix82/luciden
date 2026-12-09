@@ -44,12 +44,11 @@ export async function registrarAsistenciaManual(datos: {
   }
 
   const supabase = await crearClienteServidor();
-  const { data: existente } = await supabase
-    .from("asistencia_docentes")
-    .select("id, hora_salida")
-    .eq("docente_id", docenteId)
-    .eq("fecha", fecha)
-    .maybeSingle();
+  const [{ data: turnos, error: sinTurnos }, { data: delDia }] = await Promise.all([
+    supabase.rpc("bloque_docente", { p_docente: docenteId, p_fecha: fecha, p_hora: `${horaEntrada}:00` }),
+    supabase.from("asistencia_docentes").select("*").eq("docente_id", docenteId).eq("fecha", fecha),
+  ]);
+  const existente = sinTurnos ? delDia?.[0] : delDia?.find((m) => (m.programada_entrada ?? null) === (turnos?.[0]?.inicio ?? null));
 
   if (existente) {
     const { error } = await supabase

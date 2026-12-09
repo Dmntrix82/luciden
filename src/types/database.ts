@@ -284,6 +284,8 @@ export type AsistenciaDocente = {
   minutos_atraso?: number;
   minutos_antes?: number;
   minutos_extra?: number;
+  /** Clases del turno, p. ej. «Matemática (09:00), Física (11:00)». */
+  clases?: string | null;
 };
 
 export type ConfigSistema = {
@@ -519,6 +521,10 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      bloque_docente: {
+        Args: { p_docente: string; p_fecha: string; p_hora: string };
+        Returns: { inicio: string; fin: string; clases: string }[];
+      };
       nombre_usuario_disponible: {
         Args: { nombre: string };
         Returns: boolean;
