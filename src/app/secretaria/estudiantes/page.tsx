@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BotonesEstudiante } from "@/components/panel/BotonesEstudiante";
 import Link from "next/link";
 import { obtenerCobranza, apellidosNombres } from "@/lib/panel-datos";
 import { fechaCorta } from "@/lib/bolivia";
@@ -100,12 +101,7 @@ export default async function PaginaEstudiantesSecretaria({
         titulo="Estudiantes"
         descripcion="Busca por apellido, nombre, carnet, código o celular. Toca un nombre para ver su ficha, cobrar o editar."
         acciones={
-          <Link
-            href="/secretaria/estudiantes/nuevo"
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-azul-brillante to-azul-medio px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-azul-brillante/30 transition-all hover:-translate-y-0.5 active:scale-95"
-          >
-            ＋ Inscribir estudiante
-          </Link>
+          <BotonesEstudiante />
         }
       />
 
@@ -235,7 +231,7 @@ export default async function PaginaEstudiantesSecretaria({
             <p className="py-10 text-center text-gray-500">
               No encontramos estudiantes con ese filtro.{" "}
               <Link href="/secretaria/estudiantes/nuevo" className="font-bold text-azul-brillante hover:underline">
-                Inscribir uno nuevo
+                Registrar uno nuevo
               </Link>
             </p>
           )}

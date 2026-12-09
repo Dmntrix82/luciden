@@ -25,7 +25,7 @@ export async function estudiantesBloqueados(ids: string[]): Promise<Map<string, 
   const [{ data: estudiantes }, { data: pagos }] = await Promise.all([
     admin
       .from("estudiantes")
-      .select("id, fecha_inicio, fecha_inscripcion, fecha_final, mensualidad, estado_pago, abandono")
+      .select("*")
       .in("id", ids),
     admin.from("pagos").select("estudiante_id, monto").in("estudiante_id", ids).limit(50000),
   ]);

@@ -1,5 +1,6 @@
 import { BotonRespaldo } from "@/components/panel/BotonRespaldo";
 import type { Metadata } from "next";
+import { Ayuda } from "@/components/ui/Ayuda";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { obtenerCobranza, apellidosNombres, type FilaCobranza } from "@/lib/panel-datos";
@@ -91,11 +92,12 @@ export default async function PaginaInicioSecretaria() {
   }[];
 
   const acciones = [
-    { href: "/secretaria/estudiantes/nuevo", titulo: "Inscribir estudiante", icono: <IconoBirrete className="h-7 w-7" />, color: "from-sky-400 to-azul-brillante" },
-    { href: "/secretaria/estudiantes", titulo: "Buscar / cobrar", icono: <IconoUsuarios className="h-7 w-7" />, color: "from-emerald-300 to-teal-500" },
-    { href: "/secretaria/docentes/nuevo", titulo: "Registrar docente", icono: <IconoLibro className="h-7 w-7" />, color: "from-violet-400 to-indigo-600" },
-    { href: "/secretaria/cursos/nuevo", titulo: "Crear curso", icono: <IconoCalendario className="h-7 w-7" />, color: "from-amber-300 to-orange-500" },
-    { href: "/asistencia?volver=secretaria", titulo: "Asistencia (tablet)", icono: <IconoTeclado className="h-7 w-7" />, color: "from-rose-400 to-red-500" },
+    { href: "/secretaria/estudiantes/nuevo", titulo: "Registrar estudiante nuevo", ayuda: "Solo la primera vez que viene una persona: escribes sus datos y luego eliges su curso.", icono: <IconoBirrete className="h-7 w-7" />, color: "from-sky-400 to-azul-brillante" },
+    { href: "/secretaria/estudiantes/inscribir", titulo: "Inscribir a un curso", ayuda: "Para alguien que ya está registrado: lo buscas y tocas el curso. No se escriben sus datos otra vez.", icono: <IconoCalendario className="h-7 w-7" />, color: "from-emerald-400 to-emerald-600" },
+    { href: "/secretaria/estudiantes", titulo: "Buscar / cobrar", ayuda: "Encontrar a un estudiante, ver sus datos y cobrarle su mensualidad.", icono: <IconoUsuarios className="h-7 w-7" />, color: "from-emerald-300 to-teal-500" },
+    { href: "/secretaria/docentes/nuevo", titulo: "Registrar docente", ayuda: "Dar de alta a un profesor nuevo y crearle su usuario.", icono: <IconoLibro className="h-7 w-7" />, color: "from-violet-400 to-indigo-600" },
+    { href: "/secretaria/cursos/nuevo", titulo: "Crear curso", ayuda: "Abrir un curso nuevo con su precio, horario y cupos.", icono: <IconoCalendario className="h-7 w-7" />, color: "from-amber-300 to-orange-500" },
+    { href: "/asistencia?volver=secretaria", titulo: "Asistencia (tablet)", ayuda: "La pantalla donde los docentes teclean su código para marcar entrada y salida.", icono: <IconoTeclado className="h-7 w-7" />, color: "from-rose-400 to-red-500" },
   ];
 
   return (
@@ -108,17 +110,18 @@ export default async function PaginaInicioSecretaria() {
       <BotonRespaldo />
 
       {/* Accesos rápidos */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
         {acciones.map((a, i) => (
+          <Ayuda key={a.href} bloque className="h-full !cursor-pointer" titulo={a.titulo} texto={a.ayuda}>
           <Link
-            key={a.href}
             href={a.href}
-            className={`entrada tarjeta-elevada flex flex-col items-center gap-2 rounded-2xl bg-gradient-to-br p-4 text-center text-sm font-extrabold text-white shadow-lg ${a.color}`}
+            className={`entrada tarjeta-elevada flex h-full flex-col items-center gap-2 rounded-2xl bg-gradient-to-br p-4 text-center text-sm font-extrabold text-white shadow-lg ${a.color}`}
             style={{ animationDelay: `${i * 60}ms` }}
           >
             <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/20 ring-1 ring-white/30">{a.icono}</span>
             {a.titulo}
           </Link>
+          </Ayuda>
         ))}
       </div>
 

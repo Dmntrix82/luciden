@@ -39,6 +39,8 @@ export type Estudiante = {
   estado_pago: EstadoPago;
   abandono: boolean;
   mensualidad: number;
+  /** Corrección de pagos al cambiar la mensualidad (supabase/aplicar_inscripciones.sql). */
+  ajuste_pagos?: number;
   observaciones: string | null;
   direccion: string | null;
   correo: string | null;

@@ -10,6 +10,7 @@ import { FormularioInscripcion } from "@/components/panel/FormularioInscripcion"
 import { RegistrarPago } from "@/components/panel/RegistrarPago";
 import { ContactosWhatsApp, InsigniaCobro, Seccion } from "@/components/panel/Piezas";
 import { mensajeCobro } from "@/lib/whatsapp";
+import { Ayuda } from "@/components/ui/Ayuda";
 
 export const metadata: Metadata = { title: "Ficha del estudiante — Secretaría" };
 
@@ -50,13 +51,23 @@ export default async function PaginaFichaEstudiante({
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/secretaria/estudiantes" className="text-sm font-bold text-azul-brillante hover:underline">
-        ← Volver a estudiantes
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href="/secretaria/estudiantes" className="text-sm font-bold text-azul-brillante hover:underline">
+          ← Volver a estudiantes
+        </Link>
+        <Ayuda className="!cursor-pointer" titulo="Inscribir a un curso" texto="Agrega un curso a este estudiante sin volver a escribir sus datos. La mensualidad se suma sola.">
+          <Link href={`/secretaria/estudiantes/${id}/inscribir`} className="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-3 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 active:scale-95">
+            📚 {estudiante.curso_id ? "Inscribir en otro curso" : "Inscribir a un curso"}
+          </Link>
+        </Ayuda>
+      </div>
+      {!estudiante.curso_id && (
+        <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800 ring-1 ring-amber-200">Está registrado pero todavía no tiene curso. Toca el botón verde para inscribirlo.</p>
+      )}
 
       {nuevo && (
         <div className="entrada rounded-2xl bg-emerald-50 p-4 text-emerald-800 ring-1 ring-emerald-200">
-          <b>¡Estudiante inscrito!</b> Ahora puedes registrar su primer pago más abajo, o volver a la lista.
+          <b>¡Inscripción lista!</b> Ahora puedes registrar su primer pago más abajo, o volver a la lista.
         </div>
       )}
 
@@ -169,6 +180,7 @@ export default async function PaginaFichaEstudiante({
                 mensualidad,
                 estado_pago: estudiante.estado_pago,
                 abandono: estudiante.abandono,
+                ajuste_pagos: estudiante.ajuste_pagos,
                 totalPagado,
               }}
             />

@@ -23,6 +23,7 @@ export interface DatosCobroEstudiante {
   mensualidad: number;
   estado_pago: string;
   abandono: boolean;
+  ajuste_pagos?: number | null;
   /** Total que ya pagó antes de este pago. */
   totalPagado: number;
 }

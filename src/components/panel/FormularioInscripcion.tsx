@@ -75,6 +75,7 @@ export function FormularioInscripcion({
   cursosExtraIniciales = [],
   textoBoton,
   esEdicion = false,
+  soloDatos = false,
   volver = "/secretaria/estudiantes",
 }: {
   accion: Accion;
@@ -86,6 +87,8 @@ export function FormularioInscripcion({
   cursosExtraIniciales?: string[];
   textoBoton: string;
   esEdicion?: boolean;
+  /** Registrar a la persona sin elegir curso todavía. */
+  soloDatos?: boolean;
   volver?: string;
 }) {
   const { alEnviar, enProgreso, modal } = useFormularioEstable(accion);
@@ -114,8 +117,8 @@ export function FormularioInscripcion({
   return (
     <form onSubmit={alEnviar} noValidate className="flex flex-col gap-5">
       <p className="rounded-2xl bg-sky-50 px-4 py-3 text-sm text-azul-oscuro">
-        Solo necesitas llenar lo <b className="text-rose-700">obligatorio</b>: un apellido, los nombres y el curso. Lo
-        demás es <b>opcional</b>: complétalo ahora o más tarde.
+        Solo necesitas llenar lo <b className="text-rose-700">obligatorio</b>: un apellido{soloDatos ? " y los nombres" : ", los nombres y el curso"}. Lo
+        demás es <b>opcional</b>: complétalo ahora o más tarde.{soloDatos && " Al guardar pasarás a elegir su curso."}
       </p>
 
       <Bloque numero={1} titulo="Datos del estudiante" descripcion="Así aparecerá en la lista: APELLIDOS, Nombres.">
@@ -154,9 +157,10 @@ export function FormularioInscripcion({
         </div>
       </Bloque>
 
+      {!soloDatos && (
       <Bloque numero={2} titulo="Curso y mensualidad" descripcion="El día de inicio define qué día de cada mes vence su mensualidad.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Etiqueta texto="Curso principal" requerido>
+          <Etiqueta texto="Curso principal" requerido={!esEdicion || !!valores?.curso_id}>
             <select name="curso_id" value={cursoId} onChange={(e) => setCursoId(e.target.value)} className={input}>
               <option value="">Elige un curso…</option>
               {cursos.map((c) => (
@@ -227,8 +231,9 @@ export function FormularioInscripcion({
           </div>
         )}
       </Bloque>
+      )}
 
-      <Bloque numero={3} titulo="Contactos de la familia" descripcion="Indica de quién es cada número: así el aviso de pago por WhatsApp llega a la persona correcta.">
+      <Bloque numero={soloDatos ? 2 : 3} titulo="Contactos de la familia" descripcion="Indica de quién es cada número: así el aviso de pago por WhatsApp llega a la persona correcta.">
         <div className="flex flex-col gap-2">
           {contactos.map((c, i) => (
             <div key={i} className="flex flex-wrap gap-2">
@@ -266,7 +271,7 @@ export function FormularioInscripcion({
       </Bloque>
 
       <Bloque
-        numero={4}
+        numero={soloDatos ? 3 : 4}
         titulo={esMenor ? "Personas autorizadas a recoger al menor" : "Personas autorizadas a recoger"}
         descripcion={esMenor ? "Es menor de edad: registra quién puede retirarlo del instituto." : "Opcional si es mayor de edad. Útil para niños y adolescentes."}
       >
@@ -290,7 +295,7 @@ export function FormularioInscripcion({
         </div>
       </Bloque>
 
-      <Bloque numero={5} titulo="Observaciones">
+      <Bloque numero={soloDatos ? 4 : 5} titulo="Observaciones">
         <Etiqueta texto="Notas, alergias, acuerdos de pago, etc.">
           <textarea name="observaciones" rows={3} defaultValue={valores?.observaciones ?? ""} className={input} />
         </Etiqueta>

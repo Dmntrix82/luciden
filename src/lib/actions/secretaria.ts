@@ -5,6 +5,7 @@ import { refrescarPublico } from "@/lib/refrescar-publico";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { hoyBolivia } from "@/lib/bolivia";
+import { ajusteAlCambiarMensualidad, calcularCobro } from "@/lib/mora";
 import { mensajeCursoLleno } from "@/lib/cupos";
 import type { EstadoFormulario } from "@/lib/actions/auth";
 import type { EstadoPago, EstadoSolicitud, Sexo } from "@/types/database";
@@ -58,12 +59,12 @@ function leerAutorizados(f: FormData) {
     .filter((a) => a.nombre);
 }
 
-function validar(d: ReturnType<typeof leerEstudiante>, mensualidadTexto: string): EstadoFormulario | null {
+function validar(d: ReturnType<typeof leerEstudiante>, mensualidadTexto: string, requiereCurso = true): EstadoFormulario | null {
   if (!d.apellido_paterno && !d.apellido_materno) {
     return { error: "Escribe al menos un apellido.", campo: "apellido_paterno" };
   }
   if (!d.nombres) return { error: "Escribe los nombres del estudiante.", campo: "nombres" };
-  if (!d.curso_id) return { error: "Elige el curso en el que se inscribe.", campo: "curso_id" };
+  if (requiereCurso && !d.curso_id) return { error: "Elige el curso en el que se inscribe.", campo: "curso_id" };
   if (d.sexo && !["Masculino", "Femenino"].includes(d.sexo)) return { error: "El sexo no es válido.", campo: "sexo" };
   if (mensualidadTexto !== "") {
     const m = Number(mensualidadTexto);
@@ -135,6 +136,129 @@ function refrescar(id?: string) {
   refrescarPublico();
 }
 
+/** Inserta al estudiante con su código (automático si no se escribió). */
+async function insertarEstudiante(
+  supabase: Cliente,
+  datos: ReturnType<typeof leerEstudiante>,
+  f: FormData,
+  mensualidad: number
+): Promise<{ id: string } | { error: EstadoFormulario }> {
+  let ultimoError: { code?: string; message: string } | null = null;
+  for (let intento = 0; intento < 4; intento++) {
+    const codigo = texto(f.get("codigo_estudiante")) || (await siguienteCodigo(supabase));
+    const { data, error } = await supabase
+      .from("estudiantes")
+      .insert({ ...datos, codigo_estudiante: codigo, mensualidad })
+      .select("id")
+      .single();
+    if (data) return { id: data.id };
+    ultimoError = error;
+    // Código repetido: si lo escribió ella, avisamos; si es automático, probamos el siguiente.
+    if (error?.code === "23505" && error.message.includes("codigo")) {
+      if (texto(f.get("codigo_estudiante"))) return { error: { error: "Ese código de estudiante ya existe.", campo: "codigo_estudiante" } };
+      continue;
+    }
+    break;
+  }
+  return { error: mensajeBD(ultimoError ?? { message: "" }) };
+}
+
+/** Paso 1: guardar a la persona una sola vez. Después pasa directo a elegir su curso. */
+export async function registrarEstudiante(_prev: EstadoFormulario, f: FormData): Promise<EstadoFormulario> {
+  const datos = { ...leerEstudiante(f), curso_id: null, fecha_inicio: null, fecha_final: null };
+  const problema = validar(datos, "", false);
+  if (problema) return problema;
+
+  const supabase = await crearClienteServidor();
+
+  // Si ya existe una persona con ese nombre, no se registra otra vez
+  const exacto = (v: string) => v.replace(/[\\%_]/g, "\\$&");
+  const { data: iguales } = await supabase
+    .from("estudiantes")
+    .select("id, cedula_identidad")
+    .ilike("nombres", exacto(datos.nombres))
+    .ilike("apellido_paterno", exacto(datos.apellido_paterno))
+    .ilike("apellido_materno", exacto(datos.apellido_materno));
+  const repetido = (iguales ?? []).find((e) => !datos.cedula_identidad || !e.cedula_identidad || e.cedula_identidad === datos.cedula_identidad);
+  if (repetido) {
+    return { error: "Esta persona ya está registrada. No la registres otra vez: usa el botón «Inscribir a un curso» y búscala por su nombre. (Si es otra persona con el mismo nombre, escribe su cédula.)", campo: "nombres" };
+  }
+
+  const creado = await insertarEstudiante(supabase, datos, f, 0);
+  if ("error" in creado) return creado.error;
+  await sincronizarRelaciones(supabase, creado.id, f, null);
+
+  refrescar();
+  return {
+    exito: `${datos.nombres} ${datos.apellido_paterno} quedó registrado/a. Ahora elige su curso.`.replace(/\s+/g, " "),
+    destino: `/secretaria/estudiantes/${creado.id}/inscribir?nuevo=1`,
+  };
+}
+
+/** Paso 2: inscribir a alguien ya registrado en un curso (el primero o uno más). */
+export async function inscribirEnCurso(estudianteId: string, _prev: EstadoFormulario, f: FormData): Promise<EstadoFormulario> {
+  const cursoId = texto(f.get("curso_id"));
+  if (!cursoId) return { error: "Toca el curso en el que se va a inscribir.", campo: "curso_id" };
+
+  const supabase = await crearClienteServidor();
+  const hoy = hoyBolivia();
+  const [{ data: est }, { data: extras }, { data: pagos }, { data: curso }] = await Promise.all([
+    supabase.from("estudiantes").select("*").eq("id", estudianteId).single(),
+    supabase.from("estudiante_cursos").select("curso_id").eq("estudiante_id", estudianteId),
+    supabase.from("pagos").select("monto").eq("estudiante_id", estudianteId),
+    supabase.from("cursos").select("nombre, precio_mensual, activo").eq("id", cursoId).single(),
+  ]);
+  if (!est) return { error: "No se encontró al estudiante." };
+  if (!curso?.activo) return { error: "Ese curso no está disponible.", campo: "curso_id" };
+
+  // Empieza un periodo nuevo si no estaba cursando nada (nunca, abandonó o ya terminó)
+  const periodoNuevo = !est.curso_id || est.abandono || est.estado_pago === "desactivado" || (!!est.fecha_final && est.fecha_final < hoy);
+  const suyos = [est.curso_id, ...(extras ?? []).map((x) => x.curso_id)];
+  if (!periodoNuevo && suyos.includes(cursoId)) return { error: `Ya está inscrito/a en «${curso.nombre}».`, campo: "curso_id" };
+
+  const total = (pagos ?? []).reduce((s, p) => s + Number(p.monto), 0);
+  const deuda = calcularCobro(est, total, hoy).montoAdeudado;
+  if (deuda > 0) return { error: `Tiene una deuda de Bs. ${deuda.toFixed(2)}. Primero cóbrala en su ficha y luego inscríbelo/a.` };
+
+  const lleno = await mensajeCursoLleno(supabase, cursoId, estudianteId);
+  if (lleno) return { error: lleno, campo: "curso_id" };
+
+  const escrito = texto(f.get("mensualidad"));
+  const precio = Number(curso.precio_mensual ?? 0);
+  const mensualidad = escrito !== "" ? Number(escrito) : periodoNuevo ? precio : Number(est.mensualidad) + precio;
+  if (!Number.isFinite(mensualidad) || mensualidad < 0) return { error: "La mensualidad debe ser un número igual o mayor a 0.", campo: "mensualidad" };
+
+  const inicio = opcional(f.get("fecha_inicio")) ?? hoy;
+  const final = opcional(f.get("fecha_final"));
+  if (final && final < inicio) return { error: "La fecha final no puede ser anterior a la de inicio.", campo: "fecha_final" };
+
+  const ajusteActual = Number(est.ajuste_pagos ?? 0);
+  // En un periodo nuevo, lo pagado antes ya se usó: no cuenta para las mensualidades que vienen
+  const ajuste = periodoNuevo ? -total : ajusteAlCambiarMensualidad(est, total, mensualidad, hoy);
+  const cambios = {
+    mensualidad,
+    ...(ajuste !== ajusteActual ? { ajuste_pagos: ajuste } : {}),
+    ...(periodoNuevo
+      ? { curso_id: cursoId, fecha_inicio: inicio, fecha_final: final, abandono: false, estado_pago: "activo" as const }
+      : { fecha_final: est.fecha_final && final ? (final > est.fecha_final ? final : est.fecha_final) : null }),
+  };
+
+  const { error } = await supabase.from("estudiantes").update(cambios).eq("id", estudianteId);
+  if (error) {
+    if (error.code === "PGRST204" || error.code === "42703") return { error: "Falta actualizar la base de datos: ejecuta supabase/aplicar_inscripciones.sql en Supabase." };
+    return mensajeBD(error);
+  }
+  if (periodoNuevo) {
+    await supabase.from("estudiante_cursos").delete().eq("estudiante_id", estudianteId);
+  } else {
+    const { error: errorCurso } = await supabase.from("estudiante_cursos").insert({ estudiante_id: estudianteId, curso_id: cursoId });
+    if (errorCurso) return { error: "No se pudo agregar el curso. Revisa la ficha e inténtalo otra vez." };
+  }
+
+  refrescar(estudianteId);
+  return { exito: `Inscrito/a en «${curso.nombre}». Mensualidad: Bs. ${mensualidad.toFixed(2)}.`, destino: `/secretaria/estudiantes/${estudianteId}?nuevo=1` };
+}
+
 export async function inscribirEstudiante(_prev: EstadoFormulario, f: FormData): Promise<EstadoFormulario> {
   const datos = leerEstudiante(f);
   const mensualidadTexto = texto(f.get("mensualidad"));
@@ -152,27 +276,9 @@ export async function inscribirEstudiante(_prev: EstadoFormulario, f: FormData):
 
   const mensualidad = await resolverMensualidad(supabase, datos.curso_id!, mensualidadTexto);
 
-  let nuevoId: string | null = null;
-  let ultimoError: { code?: string; message: string } | null = null;
-  for (let intento = 0; intento < 4 && !nuevoId; intento++) {
-    const codigo = texto(f.get("codigo_estudiante")) || (await siguienteCodigo(supabase));
-    const { data, error: errorInsert } = await supabase
-      .from("estudiantes")
-      .insert({ ...datos, apellido_materno: datos.apellido_materno, codigo_estudiante: codigo, mensualidad })
-      .select("id")
-      .single();
-    if (data) nuevoId = data.id;
-    else {
-      ultimoError = errorInsert;
-      // Código repetido: si lo escribió ella, avisamos; si es automático, probamos el siguiente.
-      if (errorInsert?.code === "23505" && errorInsert.message.includes("codigo")) {
-        if (texto(f.get("codigo_estudiante"))) return { error: "Ese código de estudiante ya existe.", campo: "codigo_estudiante" };
-        continue;
-      }
-      break;
-    }
-  }
-  if (!nuevoId) return mensajeBD(ultimoError ?? { message: "" });
+  const creado = await insertarEstudiante(supabase, datos, f, mensualidad);
+  if ("error" in creado) return creado.error;
+  const nuevoId = creado.id;
 
   await sincronizarRelaciones(supabase, nuevoId, f, datos.curso_id);
 
@@ -192,28 +298,33 @@ export async function actualizarEstudianteSecretaria(
 ): Promise<EstadoFormulario> {
   const datos = leerEstudiante(f);
   const mensualidadTexto = texto(f.get("mensualidad"));
-  const problema = validar(datos, mensualidadTexto);
+  const problema = validar(datos, mensualidadTexto, false);
   if (problema) return problema;
 
   const supabase = await crearClienteServidor();
 
-  const [{ data: actual }, { data: extrasActuales }] = await Promise.all([
-    supabase.from("estudiantes").select("curso_id").eq("id", id).single(),
+  const [{ data: actual }, { data: extrasActuales }, { data: pagos }] = await Promise.all([
+    supabase.from("estudiantes").select("*").eq("id", id).single(),
     supabase.from("estudiante_cursos").select("curso_id").eq("estudiante_id", id),
+    supabase.from("pagos").select("monto").eq("estudiante_id", id),
   ]);
+  if (!actual) return { error: "No se encontró al estudiante." };
+  if (!datos.curso_id && actual.curso_id) return { error: "Elige el curso principal.", campo: "curso_id" };
   const yaEstaba = new Set([actual?.curso_id, ...(extrasActuales ?? []).map((x) => x.curso_id)]);
-  const idsNuevos = [datos.curso_id!, ...f.getAll("cursos_extra").map(String).filter((c) => c && c !== datos.curso_id)].filter((c) => !yaEstaba.has(c));
+  const idsNuevos = [datos.curso_id ?? "", ...f.getAll("cursos_extra").map(String).filter((c) => c !== datos.curso_id)].filter((c) => c && !yaEstaba.has(c));
   for (const cid of idsNuevos) {
     const lleno = await mensajeCursoLleno(supabase, cid, id);
     if (lleno) return { error: lleno, campo: cid === datos.curso_id ? "curso_id" : undefined };
   }
 
-  const mensualidad = await resolverMensualidad(supabase, datos.curso_id!, mensualidadTexto);
+  const mensualidad = datos.curso_id ? await resolverMensualidad(supabase, datos.curso_id, mensualidadTexto) : Number(mensualidadTexto || 0);
+  const total = (pagos ?? []).reduce((s, p) => s + Number(p.monto), 0);
+  const ajuste = ajusteAlCambiarMensualidad(actual, total, mensualidad, hoyBolivia());
   const codigo = texto(f.get("codigo_estudiante"));
 
   const { error: errorUpdate } = await supabase
     .from("estudiantes")
-    .update({ ...datos, mensualidad, ...(codigo ? { codigo_estudiante: codigo } : {}) })
+    .update({ ...datos, mensualidad, ...(codigo ? { codigo_estudiante: codigo } : {}), ...(ajuste !== Number(actual.ajuste_pagos ?? 0) ? { ajuste_pagos: ajuste } : {}) })
     .eq("id", id);
   if (errorUpdate) return mensajeBD(errorUpdate);
 
