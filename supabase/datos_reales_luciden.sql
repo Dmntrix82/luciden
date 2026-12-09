@@ -14,16 +14,16 @@
 insert into public.contenido_pagina (seccion, tipo, clave, valor) values
   ('contacto', 'texto', 'whatsapp',        '78716424'),
   ('contacto', 'texto', 'catalogo',        'https://wa.me/c/59178716424'),
-  ('contacto', 'texto', 'direccion',       'Villa Adela, Plaza del Policía, frente al Banco FIE'),
+  ('contacto', 'texto', 'direccion',       'Villa Adela, Plaza del Policía'),
   ('contacto', 'texto', 'mapa_enlace',     'https://maps.app.goo.gl/BRdamJLaWGxKZMXt9'),
   ('contacto', 'texto', 'mapa_ubicacion',  '-16.522151,-68.210224'),
   -- Lo que aún no tienen se deja vacío (no aparece en la página). Se completa con el lápiz.
-  ('contacto', 'texto', 'telefono',        ''),
+  ('contacto', 'texto', 'telefono',        '78716424'),
   ('contacto', 'texto', 'email',           ''),
   ('contacto', 'texto', 'horario',         ''),
-  ('contacto', 'texto', 'facebook',        ''),
+  ('contacto', 'texto', 'facebook',        'https://www.facebook.com/share/1CTShQDkPn/'),
   ('contacto', 'texto', 'instagram',       ''),
-  ('contacto', 'texto', 'tiktok',          ''),
+  ('contacto', 'texto', 'tiktok',          'https://www.tiktok.com/@luciden_centro'),
   -- Interruptores: todo visible (los vacíos igual no se muestran hasta que tengan dato)
   ('contacto', 'texto', 'whatsapp_activo', '1'),
   ('contacto', 'texto', 'catalogo_activo', '1'),

@@ -109,15 +109,15 @@ export const CAMPOS_TEXTO: CampoTexto[] = [
 
   // Contacto
   t("contacto", "descripcion", "Contacto · descripción de la página", "No necesitas registrarte: escríbenos, llámanos o visítanos y te orientamos para elegir el curso ideal.", { multilinea: true }),
-  t("contacto", "direccion", "Dirección", "Villa Adela, Plaza del Policía, frente al Banco FIE"),
+  t("contacto", "direccion", "Dirección", "Villa Adela, Plaza del Policía"),
   t("contacto", "mapa_enlace", "Enlace de Google Maps (botón «Cómo llegar»)", "https://maps.app.goo.gl/BRdamJLaWGxKZMXt9", { tipo: "enlace" }),
   t("contacto", "mapa_ubicacion", "Ubicación del mapa (coordenadas, ej. -16.52,-68.21)", "-16.522151,-68.210224", { tipo: "ubicacion" }),
-  t("contacto", "telefono", "Teléfono", "", { tipo: "telefono" }),
+  t("contacto", "telefono", "Teléfono", "78716424", { tipo: "telefono" }),
   t("contacto", "whatsapp", "WhatsApp (solo números, ej. 78716424)", "78716424", { tipo: "telefono" }),
   t("contacto", "catalogo", "Catálogo de WhatsApp (enlace)", "https://wa.me/c/59178716424", { tipo: "enlace" }),
-  t("contacto", "facebook", "Facebook (enlace)", "", { tipo: "enlace" }),
+  t("contacto", "facebook", "Facebook (enlace)", "https://www.facebook.com/share/1CTShQDkPn/", { tipo: "enlace" }),
   t("contacto", "instagram", "Instagram (enlace)", "", { tipo: "enlace" }),
-  t("contacto", "tiktok", "TikTok (enlace)", "", { tipo: "enlace" }),
+  t("contacto", "tiktok", "TikTok (enlace)", "https://www.tiktok.com/@luciden_centro", { tipo: "enlace" }),
   t("contacto", "email", "Correo de contacto", "", { tipo: "correo" }),
   t("contacto", "horario", "Horario de atención", "", { multilinea: true }),
 

@@ -66,7 +66,7 @@ export default async function PaginaContacto() {
       clave: "telefono",
       titulo: "Llámanos",
       texto: telefono,
-      href: soloNumeros ? `tel:${soloNumeros}` : null,
+      href: soloNumeros ? `tel:${soloNumeros.length === 8 ? `+591${soloNumeros}` : soloNumeros}` : null,
       Icono: IconoTelefono,
       fondo: "from-sky-400 to-azul-brillante",
       sombra: "shadow-azul-brillante/30",
@@ -121,7 +121,8 @@ export default async function PaginaContacto() {
       />
 
       <section className="mx-auto max-w-6xl px-4 pb-6 pt-8">
-        <div className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Los datos que no existen no dejan huecos y la última fila queda centrada */}
+        <div className="flex flex-wrap justify-center gap-x-5 gap-y-7 [&>*]:w-full sm:[&>*]:w-[calc(50%-0.625rem)] lg:[&>*]:w-[calc(33.333%-0.85rem)] [&>*:empty]:hidden">
           {botones.map(({ clave, titulo, texto, href, Icono, fondo, sombra }, i) => (
             <Revelar key={clave} retraso={i * 70}>
               <BloqueEditable seccion="contacto" clave={clave} titulo={titulo} campos={[campo(mapa, clave)]} visible={on(clave)} tieneDato={!!href}>
@@ -148,7 +149,7 @@ export default async function PaginaContacto() {
       {/* ===== UBICACIÓN ===== */}
       <section className="mx-auto max-w-6xl px-4 py-12">
         <div className="grid gap-7 lg:grid-cols-[1fr_1.6fr]">
-          <div className="flex flex-col gap-7">
+          <div className="flex flex-col gap-7 [&>*:empty]:hidden">
             <Revelar>
               <BloqueEditable seccion="contacto" clave="direccion" titulo="Dirección" campos={[campo(mapa, "direccion")]} visible={on("direccion")} tieneDato={!!direccion}>
                 <div className="flex items-start gap-4 rounded-2xl border border-white bg-white p-5 shadow-lg shadow-azul-medio/10">
