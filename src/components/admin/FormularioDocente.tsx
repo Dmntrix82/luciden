@@ -57,51 +57,35 @@ export function FormularioDocente({
         )
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Campo
-          etiqueta="Carnet de identidad"
-          nombre="carnet_identidad"
-          defaultValue={valoresIniciales?.carnet_identidad ?? undefined}
-        />
-        <Campo etiqueta="Celular" nombre="celular" defaultValue={valoresIniciales?.celular ?? undefined} />
-        <Campo etiqueta="Dirección" nombre="direccion" defaultValue={valoresIniciales?.direccion ?? undefined} />
-        <Campo
-          etiqueta="Fecha de inicio"
-          nombre="fecha_inicio"
-          type="date"
-          defaultValue={valoresIniciales?.fecha_inicio ?? undefined}
-        />
-        <Campo
-          etiqueta="Fecha final"
-          nombre="fecha_final"
-          type="date"
-          defaultValue={valoresIniciales?.fecha_final ?? undefined}
-        />
-      </div>
-
-      <div>
-        <p className="mb-2 text-sm font-medium text-gray-700">Documentos presentados</p>
-        <div className="flex flex-wrap gap-4 text-sm text-gray-700">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="documento_cv" defaultChecked={valoresIniciales?.documento_cv} className="h-4 w-4" />
-            CV
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="documento_carnet" defaultChecked={valoresIniciales?.documento_carnet} className="h-4 w-4" />
-            Carnet
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="documento_contrato" defaultChecked={valoresIniciales?.documento_contrato} className="h-4 w-4" />
-            Contrato
-          </label>
+      <TarjetaSeccion icono="🪪" titulo="Datos personales" detalle="Identificación y contacto del docente.">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Campo etiqueta="Carnet de identidad" nombre="carnet_identidad" defaultValue={valoresIniciales?.carnet_identidad ?? undefined} />
+          <Campo etiqueta="Celular" nombre="celular" defaultValue={valoresIniciales?.celular ?? undefined} />
+          <Campo etiqueta="Dirección" nombre="direccion" defaultValue={valoresIniciales?.direccion ?? undefined} />
         </div>
-      </div>
+      </TarjetaSeccion>
 
-      <CampoTextarea
-        etiqueta="Observaciones (documentos faltantes, etc.)"
-        nombre="observaciones"
-        defaultValue={valoresIniciales?.observaciones ?? undefined}
-      />
+      <TarjetaSeccion icono="📅" titulo="Contrato" detalle="Periodo en que trabaja en el instituto.">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Campo etiqueta="Fecha de inicio" nombre="fecha_inicio" type="date" defaultValue={valoresIniciales?.fecha_inicio ?? undefined} />
+          <Campo etiqueta="Fecha final" nombre="fecha_final" type="date" defaultValue={valoresIniciales?.fecha_final ?? undefined} />
+        </div>
+      </TarjetaSeccion>
+
+      <TarjetaSeccion icono="📂" titulo="Documentos presentados" detalle="Toca cada documento para marcarlo como entregado.">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <FichaDocumento nombre="documento_cv" icono="📄" titulo="CV" marcado={valoresIniciales?.documento_cv} />
+          <FichaDocumento nombre="documento_carnet" icono="🪪" titulo="Carnet" marcado={valoresIniciales?.documento_carnet} />
+          <FichaDocumento nombre="documento_contrato" icono="✍️" titulo="Contrato" marcado={valoresIniciales?.documento_contrato} />
+        </div>
+        <div className="mt-4">
+          <CampoTextarea
+            etiqueta="Observaciones (documentos faltantes, etc.)"
+            nombre="observaciones"
+            defaultValue={valoresIniciales?.observaciones ?? undefined}
+          />
+        </div>
+      </TarjetaSeccion>
 
       <div>
         <Boton type="submit" disabled={enProgreso}>
@@ -110,5 +94,34 @@ export function FormularioDocente({
       </div>
       {modal}
     </form>
+  );
+}
+
+function TarjetaSeccion({ icono, titulo, detalle, children }: { icono: string; titulo: string; detalle: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-gray-100 bg-gradient-to-b from-white to-sky-50/40 p-5 shadow-sm">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-azul-brillante to-azul-medio text-lg shadow">{icono}</span>
+        <div>
+          <h3 className="font-extrabold text-azul-oscuro">{titulo}</h3>
+          <p className="text-xs text-gray-500">{detalle}</p>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Casilla grande tipo tarjeta: se ilumina en verde al marcarla. */
+function FichaDocumento({ nombre, icono, titulo, marcado }: { nombre: string; icono: string; titulo: string; marcado?: boolean }) {
+  return (
+    <label className="group relative cursor-pointer">
+      <input type="checkbox" name={nombre} defaultChecked={marcado} className="peer sr-only" />
+      <div className="flex items-center gap-3 rounded-2xl border-2 border-gray-200 bg-white px-4 py-3 transition-all hover:border-azul-brillante/50 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-focus-visible:ring-2 peer-focus-visible:ring-azul-brillante peer-active:scale-[0.98] peer-checked:[&_.marca]:scale-100 peer-checked:[&_.marca]:bg-emerald-500 peer-checked:[&_.marca]:text-white">
+        <span className="text-2xl">{icono}</span>
+        <span className="flex-1 font-bold text-azul-oscuro">{titulo}</span>
+        <span className="marca grid h-7 w-7 place-items-center rounded-full bg-gray-100 text-sm font-extrabold text-transparent transition-all">✓</span>
+      </div>
+    </label>
   );
 }

@@ -56,6 +56,9 @@ export default async function PaginaFichaEstudiante({
           ← Volver a estudiantes
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+        <Link href={`/secretaria/estudiantes/${id}/calificaciones`} className="rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-500/30 transition-all hover:-translate-y-0.5 active:scale-95">
+          📊 Calificaciones
+        </Link>
         <Ayuda className="!cursor-pointer" titulo="Datos del estudiante" texto="Para ver o corregir su nombre, carnet, teléfonos y quién puede recogerlo. Aquí no se cobra.">
           <Link href={`/secretaria/estudiantes/${id}/editar`} className="rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-azul-oscuro shadow ring-1 ring-sky-200 transition-all hover:-translate-y-0.5 active:scale-95">
             ✏️ Ver o editar sus datos

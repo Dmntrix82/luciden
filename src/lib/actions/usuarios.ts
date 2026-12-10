@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
-import { crearCuentaPersonal, generarContrasena, NOMBRE_ROL } from "@/lib/usuarios-personal";
+import { registrarActividad } from "@/lib/auditoria";
+import { crearCuentaPersonal, generarContrasena, NOMBRE_ROL, PUEDE_CREAR } from "@/lib/usuarios-personal";
 import type { CredencialesNuevas, EstadoFormulario } from "@/lib/actions/auth";
 import type { Rol } from "@/types/database";
 
@@ -34,8 +35,8 @@ export async function restablecerContrasena(
   perfilId: string
 ): Promise<{ error?: string; credenciales?: CredencialesNuevas }> {
   const usuario = await obtenerUsuarioActual();
-  if (usuario?.perfil?.rol !== "admin_db" || !usuario.perfil.activo) {
-    return { error: "Solo el administrador de base de datos puede restablecer contraseñas." };
+  if (!usuario?.perfil?.activo || !["admin_db", "admin_contenido", "secretaria"].includes(usuario.perfil.rol)) {
+    return { error: "No tienes permiso para restablecer contraseñas." };
   }
 
   let admin;
@@ -52,12 +53,25 @@ export async function restablecerContrasena(
     .single();
   if (!perfil) return { error: "No se encontró la cuenta." };
 
+  // El administrador restablece a cualquiera; la directora a secretarias y docentes; la secretaria a docentes
+  const rolActor = usuario.perfil.rol;
+  const permitido = rolActor === "admin_db" || (PUEDE_CREAR[rolActor] as string[]).includes(perfil.rol);
+  if (!permitido || perfilId === usuario.id) return { error: "No tienes permiso para cambiar la contraseña de esta cuenta. Si es la tuya, hazlo desde «Mi perfil»." };
+
   const { data: autenticacion } = await admin.auth.admin.getUserById(perfilId);
   const correo = autenticacion?.user?.email ?? "";
 
   const password = generarContrasena();
   const { error } = await admin.auth.admin.updateUserById(perfilId, { password });
   if (error) return { error: "No se pudo restablecer la contraseña. Intenta nuevamente." };
+
+  await registrarActividad({
+    accion: "restableció contraseña",
+    categoria: "Cuentas y contraseñas",
+    tabla: "perfiles",
+    registroId: perfilId,
+    descripcion: `${usuario.perfil.nombre_completo ?? usuario.perfil.nombre_usuario ?? "Alguien"} (${NOMBRE_ROL[rolActor]}) generó una contraseña nueva para ${perfil.nombre_completo ?? perfil.nombre_usuario} (${NOMBRE_ROL[perfil.rol] ?? perfil.rol}).`,
+  });
 
   return {
     credenciales: {

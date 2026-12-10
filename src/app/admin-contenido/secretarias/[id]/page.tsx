@@ -7,6 +7,7 @@ import { formatearFechaHora } from "@/lib/fecha";
 import { Seccion, TituloPagina } from "@/components/panel/Piezas";
 import { DocumentosSecretaria } from "@/components/panel/DocumentosSecretaria";
 import { FormularioSecretaria } from "@/components/admin/FormularioSecretaria";
+import { BotonRestablecer } from "@/components/admin/BotonRestablecer";
 import { actualizarSecretaria } from "@/lib/actions/secretarias";
 
 export const metadata: Metadata = { title: "Detalle de secretaria — Dirección" };
@@ -39,7 +40,8 @@ export default async function PaginaDetalleSecretaria({ params }: { params: Prom
       </Link>
       <TituloPagina titulo={cuenta.nombre} descripcion="Cuenta, documentos presentados y actividad." />
 
-      <Seccion titulo="Datos de la cuenta">
+      <Seccion titulo="Datos de la cuenta" descripcion="Si olvidó su contraseña, crea una nueva aquí y entrégasela.">
+        <div className="mb-3"><BotonRestablecer perfilId={cuenta.id} nombre={cuenta.nombre} /></div>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {datos.map(([t, v]) => (
             <div key={t} className="rounded-xl bg-sky-50 px-3 py-2">

@@ -10,7 +10,7 @@ const RUTAS_POR_ROL: Record<string, Rol | Rol[]> = {
   "/secretaria": ["secretaria", "admin_contenido"],
 };
 
-const RUTAS_AUTENTICADAS = ["/cliente", "/mi-perfil", "/imprimir-horario", "/imprimir-reporte"];
+const RUTAS_AUTENTICADAS = ["/cliente", "/mi-perfil", "/imprimir-horario", "/imprimir-reporte", "/imprimir-pagos-docentes", "/imprimir-notas"];
 const RUTAS_SOLO_INVITADOS = ["/login", "/registro"];
 
 function panelDeInicio(rol: Rol | undefined) {

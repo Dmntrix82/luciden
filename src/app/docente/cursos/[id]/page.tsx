@@ -6,6 +6,7 @@ import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import { esEditorActivo } from "@/lib/personal-estado";
 import { hoyBolivia } from "@/lib/bolivia";
 import { cargarDatosLista } from "@/lib/lista-asistencia";
+import { PestanasCurso } from "@/components/docente/PestanasCurso";
 import { ListaAsistencia } from "@/components/docente/ListaAsistencia";
 
 export const metadata: Metadata = { title: "Lista de asistencia — Docente" };
@@ -28,8 +29,13 @@ export default async function PaginaCursoDocente({ params }: { params: Promise<{
         <Link href="/docente" className="text-sm font-bold text-azul-brillante hover:underline">
           ← Mis cursos
         </Link>
-        <h1 className="mt-1 text-2xl font-extrabold text-azul-oscuro">{curso.nombre}</h1>
-        <p className="text-sm text-gray-500">Lista de asistencia · {datos.estudiantes.length} estudiantes</p>
+        <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-azul-oscuro">{curso.nombre}</h1>
+            <p className="text-sm text-gray-500">Lista de asistencia · {datos.estudiantes.length} estudiantes</p>
+          </div>
+          <PestanasCurso cursoId={id} activa="asistencia" />
+        </div>
         {!puedeEditar && <p className="mt-1 text-sm font-semibold text-amber-700">Tu contrato venció: puedes ver las listas pero no modificarlas.</p>}
       </div>
 

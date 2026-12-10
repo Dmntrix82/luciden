@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
-  { href: "/docente", icono: "📋", texto: "Asistencia", activo: (p: string) => p === "/docente" || p.startsWith("/docente/cursos") },
+  { href: "/docente", icono: "📋", texto: "Asistencia", activo: (p: string) => p === "/docente" || (p.startsWith("/docente/cursos") && !p.endsWith("/notas")) },
+  { href: "/docente/notas", icono: "📊", texto: "Notas", activo: (p: string) => p.startsWith("/docente/notas") || p.endsWith("/notas") },
   { href: "/docente/solicitudes", icono: "📨", texto: "Pedir", activo: (p: string) => p.startsWith("/docente/solicitudes") },
   { href: "/mi-perfil", icono: "👤", texto: "Mi perfil", activo: (p: string) => p.startsWith("/mi-perfil") },
 ];
@@ -13,8 +14,8 @@ const ITEMS = [
 export function NavDocente() {
   const ruta = usePathname();
   return (
-    <nav aria-label="Menú del docente" className="fixed inset-x-0 bottom-0 z-40 border-t border-sky-100 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgba(4,27,115,0.12)] backdrop-blur md:static md:mx-auto md:mt-4 md:w-full md:max-w-md md:rounded-2xl md:border md:pb-0 md:shadow-lg">
-      <ul className="grid grid-cols-3 gap-1 p-1.5">
+    <nav aria-label="Menú del docente" className="fixed inset-x-0 bottom-0 z-40 border-t border-sky-100 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_rgba(4,27,115,0.12)] backdrop-blur md:static md:mx-auto md:mt-4 md:w-full md:max-w-xl md:rounded-2xl md:border md:pb-0 md:shadow-lg">
+      <ul className="grid grid-cols-4 gap-1 p-1.5">
         {ITEMS.map((i) => {
           const si = i.activo(ruta);
           return (

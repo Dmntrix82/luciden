@@ -1,6 +1,7 @@
 import { RUTA_ASISTENCIA } from "@/lib/rutas";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SubirLista } from "@/components/panel/SubirLista";
 import { SuspenderDocente } from "@/components/panel/SuspenderDocente";
 import { docentesSuspendidos } from "@/lib/docentes-estado";
 import { HorariosDocente } from "@/components/panel/HorariosDocente";
@@ -15,11 +16,23 @@ import { BotonAsistenciaManual } from "@/components/panel/BotonAsistenciaManual"
 import { IconoTeclado } from "@/components/ui/IconosEducativos";
 import { gradienteDe } from "@/lib/publico-util";
 import { iniciales } from "@/lib/equipo-publico";
+import { cargarPanoramaNotas } from "@/lib/notas-global";
+import { CalificacionesDocentes } from "@/components/notas/CalificacionesDocentes";
+
+type Vista = "codigos" | "datos" | "notas";
+const VISTAS: { id: Vista; texto: string; icono: string }[] = [
+  { id: "codigos", texto: "Códigos y asistencia", icono: "🔢" },
+  { id: "datos", texto: "Datos personales", icono: "🪪" },
+  { id: "notas", texto: "Calificaciones por docente", icono: "📊" },
+];
 
 export const metadata: Metadata = { title: "Docentes — Secretaría" };
+// La subida masiva crea una cuenta por docente: puede tardar
+export const maxDuration = 60;
 
-export default async function PaginaDocentesSecretaria({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q = "" } = await searchParams;
+export default async function PaginaDocentesSecretaria({ searchParams }: { searchParams: Promise<{ q?: string; vista?: string }> }) {
+  const { q = "", vista: vistaParam } = await searchParams;
+  const vista: Vista = VISTAS.some((v) => v.id === vistaParam) ? (vistaParam as Vista) : "codigos";
   const supabase = await crearClienteServidor();
   const hoy = hoyBolivia();
   const tolerancia = await toleranciaActual();
@@ -27,7 +40,7 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
   const minutosAhora = minutosAhoraBolivia();
 
   const [{ data: docentes }, { data: marcas }, { data: cursos }] = await Promise.all([
-    supabase.from("docentes").select("id, nombres, celular, codigo_asistencia, fecha_final").order("nombres"),
+    supabase.from("docentes").select("id, nombres, celular, codigo_asistencia, fecha_final, carnet_identidad, direccion, fecha_inicio, documento_cv, documento_carnet, documento_contrato, observaciones").order("nombres"),
     supabase.from("asistencia_docentes").select("docente_id, hora_llegada, hora_salida, origen").eq("fecha", hoy).order("hora_llegada"),
     supabase.from("cursos").select("id, nombre, docente_id, activo").order("nombre"),
   ]);
@@ -52,6 +65,9 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
   const buscar = q.trim().toLowerCase();
   const visibles = (docentes ?? []).filter((d) => !buscar || `${d.nombres} ${d.celular ?? ""}`.toLowerCase().includes(buscar));
 
+  const panorama = vista === "notas" ? await cargarPanoramaNotas() : null;
+  const urlVista = (v: Vista) => `/secretaria/docentes?vista=${v}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
+
   return (
     <div className="flex flex-col gap-6">
       <TituloPagina
@@ -71,13 +87,24 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
             >
               ＋ Registrar docente
             </Link>
+            <SubirLista tipo="docentes" />
           </div>
         }
       />
 
-      <AjusteTolerancia actual={tolerancia} />
+      {vista === "codigos" && <AjusteTolerancia actual={tolerancia} />}
+
+      <nav aria-label="Secciones" className="flex flex-wrap gap-2">
+        {VISTAS.map((v) => (
+          <Link key={v.id} href={urlVista(v.id)} aria-current={v.id === vista ? "page" : undefined} className={`inline-flex min-h-11 items-center gap-2 rounded-t-2xl px-4 text-sm font-extrabold transition-colors sm:px-5 ${v.id === vista ? "bg-azul-brillante text-white shadow-md" : "bg-white text-gray-600 ring-1 ring-sky-100 hover:bg-sky-50"}`}>
+            <span aria-hidden>{v.icono}</span>
+            {v.texto}
+          </Link>
+        ))}
+      </nav>
 
       <form action="/secretaria/docentes">
+        <input type="hidden" name="vista" value={vista} />
         <input
           name="q"
           defaultValue={q}
@@ -86,7 +113,49 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
         />
       </form>
 
-      <Seccion titulo={`${visibles.length} docente(s)`} descripcion="El código es único por docente y no se puede repetir.">
+      {vista === "datos" && (
+        <Seccion titulo={`${visibles.length} docente(s)`} descripcion="Datos personales, contrato y documentos entregados.">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[56rem] text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase text-gray-500">
+                  {["Docente", "Carnet", "Celular", "Dirección", "Contrato", "Documentos", "Observaciones", ""].map((c) => (
+                    <th key={c} className="px-2 py-2">{c}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {visibles.map((d) => {
+                  const docs: [string, boolean][] = [["CV", d.documento_cv], ["Carnet", d.documento_carnet], ["Contrato", d.documento_contrato]];
+                  return (
+                    <tr key={d.id} className={`border-t border-gray-100 align-top ${suspendidos.has(d.id) ? "bg-rose-50/60" : ""}`}>
+                      <td className="px-2 py-3 font-bold text-azul-oscuro">{d.nombres}{suspendidos.has(d.id) && <span className="ml-2 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] text-white">Suspendido</span>}</td>
+                      <td className="px-2 py-3">{d.carnet_identidad ?? "—"}</td>
+                      <td className="px-2 py-3">{d.celular ?? "—"}</td>
+                      <td className="px-2 py-3">{d.direccion ?? "—"}</td>
+                      <td className="px-2 py-3 whitespace-nowrap">{d.fecha_inicio ?? "—"} → {d.fecha_final ?? "sin vencimiento"}</td>
+                      <td className="px-2 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {docs.map(([n, ok]) => (
+                            <span key={n} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${ok ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"}`}>{ok ? "✓" : "✗"} {n}</span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="max-w-[14rem] px-2 py-3 text-gray-600">{d.observaciones ?? "—"}</td>
+                      <td className="px-2 py-3"><Link href={`/secretaria/docentes/${d.id}`} className="rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-bold text-azul-brillante hover:bg-sky-100">Editar</Link></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {visibles.length === 0 && <p className="py-6 text-center text-gray-500">No hay docentes con ese filtro.</p>}
+        </Seccion>
+      )}
+
+      {vista === "notas" && (panorama ? <CalificacionesDocentes panorama={panorama} buscar={buscar} /> : <p className="text-gray-500">No tienes permiso para ver las calificaciones.</p>)}
+
+      {vista === "codigos" && <Seccion titulo={`${visibles.length} docente(s)`} descripcion="El código es único por docente y no se puede repetir.">
         <ul className="flex flex-col divide-y divide-gray-100">
           {visibles.map((d) => {
             const suyas = marcasDe(d.id);
@@ -144,7 +213,7 @@ export default async function PaginaDocentesSecretaria({ searchParams }: { searc
           })}
         </ul>
         {visibles.length === 0 && <p className="py-6 text-center text-gray-500">No hay docentes con ese filtro.</p>}
-      </Seccion>
+      </Seccion>}
     </div>
   );
 }

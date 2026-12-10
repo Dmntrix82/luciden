@@ -1,5 +1,6 @@
 "use server";
 
+import { registrarActividad } from "@/lib/auditoria";
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
@@ -121,6 +122,7 @@ export async function cambiarEstadoDocente(docenteId: string, suspender: boolean
   const { error: errorAuth } = await admin.auth.admin.updateUserById(docente.perfil_id, { ban_duration: suspender ? "876000h" : "none" });
   if (errorAuth) console.error("[docentes] bloqueo de acceso:", errorAuth.message);
 
+  await registrarActividad({ accion: suspender ? "suspendió" : "reactivó", categoria: "Docentes", tabla: "docentes", registroId: docenteId, descripcion: `${usuario.perfil.nombre_completo ?? usuario.perfil.nombre_usuario ?? "Alguien"} ${suspender ? "suspendió" : "reactivó"} la cuenta del docente ${docente.nombres}.` });
   revalidatePath("/secretaria", "layout");
   revalidatePath("/admin-contenido", "layout");
   return { exito: suspender ? `${docente.nombres} quedó suspendido/a.` : `${docente.nombres} fue reactivado/a.` };

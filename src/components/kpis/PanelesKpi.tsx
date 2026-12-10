@@ -309,7 +309,7 @@ export function PanelKpi({ panel, k }: { panel: NombrePanel; k: Kpis }) {
             <Indicador info={x_.cobrado} titulo="Cobrado en el mes" valor={f.recaudacion} mostrar={bs(f.cobrado)} clave="recaudacion" umbrales={u} nota={`${pc(f.recaudacion)} de ${bs(f.esperado)} esperados`} />
             <Indicador info={x_.variacion} titulo="Frente al mes anterior" valor={f.variacion} mostrar={f.variacion === null ? "—" : `${f.variacion > 0 ? "+" : ""}${f.variacion}%`} clave="variacion" umbrales={u} nota={`Antes: ${bs(f.cobradoAnterior)}`} />
             <Indicador info={x_.deudores} titulo="Con deuda vencida" valor={f.morosidad} mostrar={String(f.deudores)} clave="morosidad" umbrales={u} nota={`${bs(f.montoDeuda)} por cobrar`} href="/admin-contenido/cobranza" />
-            <Indicador info={x_.sueldos} titulo="Sueldos del mes" valor={f.margen} mostrar={bs(f.sueldos)} clave="margen" umbrales={u} href="/admin-contenido/docentes" />
+            <Indicador info={x_.sueldos} titulo="Sueldos del mes" valor={f.margen} mostrar={bs(f.sueldos)} clave="margen" umbrales={u} href="/secretaria/pagos-docentes" />
             <Indicador info={x_.ganancia} titulo="Ganancia" valor={f.margen} mostrar={bs(f.ganancia)} clave="margen" umbrales={u} nota="Cobrado menos sueldos (sin otros gastos)" />
           </div>
           <div className={dos}>

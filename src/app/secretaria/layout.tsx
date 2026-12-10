@@ -26,6 +26,7 @@ export default async function LayoutSecretaria({ children }: { children: React.R
     { href: "/secretaria/estudiantes", etiqueta: "Estudiantes", ayuda: "Inscribir, buscar y cobrar a los estudiantes.", icono: <IconoBirrete className="h-4 w-4" /> },
     { href: "/secretaria/cursos", etiqueta: "Cursos", ayuda: "Los cursos y sus listas de asistencia.", icono: <IconoCalendario className="h-4 w-4" /> },
     { href: "/secretaria/docentes", etiqueta: "Docentes", ayuda: "Datos de los docentes, su código y su asistencia.", icono: <IconoLibro className="h-4 w-4" /> },
+    { href: "/secretaria/pagos-docentes", etiqueta: "Pagos a docentes", ayuda: "Horas trabajadas, tarifa y total a pagar a cada docente cada mes.", icono: <IconoLibro className="h-4 w-4" /> },
     { href: "/secretaria/planificacion", etiqueta: "Planificación de Horarios", ayuda: "Armar horarios acomodando fichas, como un rompecabezas.", icono: <IconoCalendario className="h-4 w-4" /> },
     {
       href: "/secretaria/solicitudes",

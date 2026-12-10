@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
+import { registrarActividad } from "@/lib/auditoria";
 import { quienRespalda } from "@/lib/respaldo-permiso";
 import { hoyBolivia } from "@/lib/bolivia";
 
@@ -100,6 +101,7 @@ export async function GET() {
     hoja.views = [{ state: "frozen", ySplit: 1 }];
   }
 
+  await registrarActividad({ accion: "descargó", categoria: "Descargas", descripcion: `${quien.nombre || "Alguien"} descargó el respaldo completo (Excel).` });
   const contenido = await libro.xlsx.writeBuffer();
   return new Response(contenido as ArrayBuffer, {
     headers: {

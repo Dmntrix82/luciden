@@ -1,5 +1,6 @@
 "use server";
 
+import { registrarActividad } from "@/lib/auditoria";
 import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
@@ -101,6 +102,7 @@ export async function cambiarContrasenaPropia(
   const supabase = await crearClienteServidor();
   const { error } = await supabase.auth.updateUser({ password: nueva });
   if (error) return { error: "No se pudo cambiar la contraseña." };
+  await registrarActividad({ accion: "cambió contraseña", categoria: "Cuentas y contraseñas", descripcion: "Cambió su propia contraseña desde «Mi perfil»." });
 
   return { exito: "Contraseña actualizada correctamente." };
 }
@@ -115,6 +117,7 @@ export async function cambiarCorreoPropio(
   const supabase = await crearClienteServidor();
   const { error } = await supabase.auth.updateUser({ email: nuevo });
   if (error) return { error: "No se pudo actualizar el correo." };
+  await registrarActividad({ accion: "modificó", categoria: "Cuentas y contraseñas", descripcion: `Pidió cambiar su correo a ${nuevo}.` });
 
   return {
     exito: "Te enviamos un enlace de confirmación a tu nuevo correo. El cambio se completa cuando lo confirmes.",

@@ -1,7 +1,7 @@
 import { PanelEstructura } from "@/components/panel/PanelEstructura";
 import type { EnlacePanel } from "@/components/admin/PanelNav";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import { IconoBolsa, IconoCalendario, IconoCasa, IconoDinero, IconoGrafico, IconoUsuarios } from "@/components/ui/IconosEducativos";
+import { IconoBolsa, IconoCalendario, IconoCasa, IconoDinero, IconoGrafico, IconoSello, IconoUsuarios } from "@/components/ui/IconosEducativos";
 
 /**
  * Menú de la dirección, agrupado en pocos botones con nombres sencillos. Incluye las mismas pantallas
@@ -39,7 +39,7 @@ export async function LayoutDireccion({ children }: { children: React.ReactNode 
       icono: <IconoDinero className="h-5 w-5" />,
       opciones: [
         { href: "/admin-contenido/cobranza", etiqueta: "Cobros a estudiantes", detalle: "Quién pagó y quién debe", icono: "💵" },
-        { href: "/admin-contenido/docentes", etiqueta: "Pagos a docentes", detalle: "Sueldos y desempeño", icono: "🧾" },
+        { href: "/secretaria/pagos-docentes", etiqueta: "Pagos a docentes", detalle: "Horas, tarifas y total a pagar", icono: "🧾" },
       ],
     },
     {
@@ -51,9 +51,11 @@ export async function LayoutDireccion({ children }: { children: React.ReactNode 
         { href: "/admin-contenido/kpis/estudiantes", etiqueta: "De estudiantes", detalle: "Notas, faltas y abandono", icono: "🎓" },
         { href: "/admin-contenido/kpis/docentes", etiqueta: "De docentes", detalle: "Puntualidad y tiempo extra", icono: "⏰", tambien: ["/admin-contenido/kpis/docente"] },
         { href: "/admin-contenido/kpis/cursos", etiqueta: "De cursos", detalle: "Cuál rinde y cuál ingresa más", icono: "📚" },
+        { href: "/admin-contenido/kpis/notas", etiqueta: "De notas", detalle: "Aprobados, reprobados y abandono", icono: "📊" },
         { href: "/admin-contenido/kpis/finanzas", etiqueta: "De dinero", detalle: "¿Nos fue bien o mal?", icono: "💰" },
       ],
     },
+    { href: "/admin-contenido/auditoria", etiqueta: "Auditoría", ayuda: "Registro de todo lo que se hace en el sistema: quién, qué y cuándo (ingresos, cambios, contraseñas…).", icono: <IconoSello className="h-5 w-5" /> },
   ];
 
   return (

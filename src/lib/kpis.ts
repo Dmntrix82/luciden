@@ -1,3 +1,4 @@
+import { cargarLiquidacion } from "@/lib/pagos-docentes";
 import "server-only";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { docentesSuspendidos } from "@/lib/docentes-estado";
@@ -158,7 +159,10 @@ export async function calcularKpis(mesPedido?: string) {
   const cobrado = ingresoMes(mes);
   const cobradoAnterior = ingresoMes(anterior);
   const esperado = cuentasCurso.length > 0 ? cuentasCurso.filter((i) => i.estado === "activa").reduce((s, i) => s + Number(i.mensualidad), 0) : activos.reduce((s, f) => s + Number(f.estudiante.mensualidad), 0);
-  const totalSueldos = (sueldos.data ?? []).reduce((s, x) => s + Number(x.monto_mensual), 0);
+  // Sueldos del mes = lo calculado en «Pagos a docentes» (horas reales × tarifa); si aún no hay tarifas, el sueldo fijo anotado antes
+  const liquidacion = await cargarLiquidacion(mes).catch(() => null);
+  const sueldoFijo = (sueldos.data ?? []).reduce((s, x) => s + Number(x.monto_mensual), 0);
+  const totalSueldos = liquidacion && liquidacion.totales.total > 0 ? liquidacion.totales.total : sueldoFijo;
   const deuda = filas.filter((f) => f.cobro.estado === "vencido");
 
   /* ---------- Evolución de los últimos 6 meses ---------- */

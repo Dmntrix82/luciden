@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { registrarActividad } from "@/lib/auditoria";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { obtenerUsuarioActual } from "@/lib/supabase/perfil";
 import type { CredencialesNuevas, EstadoFormulario } from "@/lib/actions/auth";
@@ -25,7 +26,7 @@ export const NOMBRE_ROL: Record<string, string> = {
 };
 
 /** Quién puede crear cada tipo de cuenta. */
-const PUEDE_CREAR: Record<Rol, RolPersonal[]> = {
+export const PUEDE_CREAR: Record<Rol, RolPersonal[]> = {
   admin_db: ["admin_contenido", "secretaria", "docente"],
   admin_contenido: ["secretaria", "docente"],
   secretaria: ["docente"],
@@ -174,6 +175,14 @@ export async function crearCuentaPersonal(datos: DatosCuenta): Promise<Resultado
     const detalle = process.env.NODE_ENV !== "production" ? ` (Detalle técnico: ${errorRol.message})` : "";
     return { ok: false, error: { error: `No se pudo asignar el rol. Intenta nuevamente.${detalle}` } };
   }
+
+  await registrarActividad({
+    accion: "creó",
+    categoria: "Cuentas y contraseñas",
+    tabla: "perfiles",
+    registroId: creado.user.id,
+    descripcion: `${usuario.perfil.nombre_completo ?? usuario.perfil.nombre_usuario ?? "Alguien"} creó la cuenta de ${NOMBRE_ROL[datos.rol].toLowerCase()} de ${nombreCompleto} (usuario ${nombreUsuario}).`,
+  });
 
   return {
     ok: true,

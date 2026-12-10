@@ -19,7 +19,7 @@ export function FormularioRecuperar() {
     <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
       <h1 className="text-2xl font-bold text-azul-oscuro">Recuperar contraseña</h1>
       <p className="mt-2 text-sm text-gray-600">
-        Ingresa tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña.
+        Escribe tu usuario (por ejemplo maria.docente) o tu correo y te enviaremos un enlace para elegir una contraseña nueva.
       </p>
 
       <form action={accionFormulario} className="mt-4">
@@ -36,10 +36,10 @@ export function FormularioRecuperar() {
 
         <CampoAuth
           icono={<IconoCorreo />}
-          type="email"
+          type="text"
           name="email"
-          placeholder="Correo electrónico"
-          autoComplete="email"
+          placeholder="Usuario o correo electrónico"
+          autoComplete="username"
           required
         />
 
@@ -50,6 +50,10 @@ export function FormularioRecuperar() {
         >
           {enProgreso ? "Enviando..." : "Enviar enlace"}
         </button>
+
+        <p className="mt-4 rounded-xl bg-sky-50 px-3 py-2 text-xs text-gray-600 ring-1 ring-sky-100">
+          ¿No te llega el correo o ya no tienes acceso a él? Pídele a la <b>secretaría</b> o a la <b>dirección</b> que te genere una contraseña nueva: te la entregan al momento.
+        </p>
 
         <p className="mt-4 text-center text-sm text-gray-600">
           <Link href="/login" className="font-medium text-azul-medio hover:underline">

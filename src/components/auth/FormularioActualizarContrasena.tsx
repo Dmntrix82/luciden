@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { crearClienteNavegador } from "@/lib/supabase/client";
 import { CampoContrasenaAuth } from "@/components/auth/CampoAuth";
+import { anotarCambioContrasenaPropio } from "@/lib/actions/auth";
 import { Mensaje } from "@/components/ui/Mensaje";
 
 type Estado = "cargando" | "listo" | "invalido" | "hecho";
@@ -50,6 +51,7 @@ export function FormularioActualizarContrasena() {
       setError("No se pudo actualizar la contraseña. Intenta nuevamente.");
       return;
     }
+    void anotarCambioContrasenaPropio();
     setEstado("hecho");
     setTimeout(() => router.push("/login"), 2000);
   }

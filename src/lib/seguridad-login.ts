@@ -71,3 +71,12 @@ export async function minutosBloqueadoAsistencia(admin: Admin, ip: string): Prom
 export async function registrarFalloAsistencia(admin: Admin, ip: string) {
   await sumarFallo(admin, hash(`a|${ip}`), MAX_FALLOS_ASISTENCIA);
 }
+
+/* ---- Recuperar contraseña por correo: máximo 5 pedidos por IP cada 15 minutos ---- */
+export async function minutosBloqueadoRecuperacion(admin: Admin, ip: string): Promise<number> {
+  return minutosBloqueado(admin, [hash(`r|${ip}`)]);
+}
+
+export async function registrarPedidoRecuperacion(admin: Admin, ip: string) {
+  await sumarFallo(admin, hash(`r|${ip}`), 5);
+}

@@ -17,7 +17,7 @@ const ENLACES = [
   },
   { href: "/admin-db/cursos", etiqueta: "Cursos", icono: <IconoCalendario className="h-4 w-4" /> },
   { href: "/admin-db/estudiantes", etiqueta: "Estudiantes", icono: <IconoBirrete className="h-4 w-4" />, tambien: ["/admin-db/nuevo-estudiante"] },
-  { href: "/admin-db/historial", etiqueta: "Historial", icono: <IconoLapiz className="h-4 w-4" /> },
+  { href: "/admin-db/historial", etiqueta: "Auditoría", icono: <IconoLapiz className="h-4 w-4" /> },
 ];
 
 export default function LayoutAdminDB({ children }: { children: React.ReactNode }) {

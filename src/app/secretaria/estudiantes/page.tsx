@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SubirLista } from "@/components/panel/SubirLista";
 import { BotonesEstudiante } from "@/components/panel/BotonesEstudiante";
 import Link from "next/link";
 import { obtenerCobranza, apellidosNombres } from "@/lib/panel-datos";
@@ -9,6 +10,8 @@ import { IconoWhatsApp } from "@/components/ui/IconosEducativos";
 import { Ayuda } from "@/components/ui/Ayuda";
 
 export const metadata: Metadata = { title: "Estudiantes — Secretaría" };
+// La subida masiva de listas guarda muchos registros: puede tardar
+export const maxDuration = 60;
 
 const POR_PAGINA = 25;
 
@@ -101,7 +104,13 @@ export default async function PaginaEstudiantesSecretaria({
         titulo="Estudiantes"
         descripcion="Busca por apellido, nombre, carnet, código o celular. Toca un nombre para ver su ficha, cobrar o editar."
         acciones={
-          <BotonesEstudiante />
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/secretaria/estudiantes/calificaciones" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 px-4 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-500/30 transition-all hover:-translate-y-0.5 active:scale-95">
+              📊 Calificaciones
+            </Link>
+            <BotonesEstudiante />
+            <SubirLista tipo="estudiantes" />
+          </div>
         }
       />
 

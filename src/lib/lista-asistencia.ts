@@ -20,11 +20,10 @@ export interface DatosLista {
   bloqueados: Record<string, Bloqueo>;
 }
 
-/** Carga los estudiantes del curso (principal + adicional), sus listas y sus marcas. */
-export async function cargarDatosLista(cursoId: string): Promise<DatosLista> {
+/** Estudiantes activos del curso (principal + adicional), ordenados por apellido. */
+export async function estudiantesDelCurso(cursoId: string): Promise<EstudianteLista[]> {
   const supabase = await crearClienteServidor();
-
-  const [{ data: principales }, { data: extras }, { data: listas }, { data: marcas }] = await Promise.all([
+  const [{ data: principales }, { data: extras }] = await Promise.all([
     supabase
       .from("estudiantes")
       .select("id, apellido_paterno, apellido_materno, nombres")
@@ -32,8 +31,6 @@ export async function cargarDatosLista(cursoId: string): Promise<DatosLista> {
       .eq("abandono", false)
       .neq("estado_pago", "desactivado"),
     supabase.from("estudiante_cursos").select("estudiante_id").eq("curso_id", cursoId),
-    supabase.from("listas_asistencia").select("fecha").eq("curso_id", cursoId).order("fecha", { ascending: false }),
-    supabase.from("asistencias").select("estudiante_id, fecha, estado").eq("curso_id", cursoId).limit(50000),
   ]);
 
   const idsExtra = (extras ?? []).map((e) => e.estudiante_id);
@@ -51,9 +48,20 @@ export async function cargarDatosLista(cursoId: string): Promise<DatosLista> {
     const apellidos = `${e.apellido_paterno} ${e.apellido_materno}`.trim();
     porId.set(e.id, { id: e.id, apellidos, nombres: e.nombres, orden: `${apellidos} ${e.nombres}`.toLowerCase() });
   }
-  const estudiantes = Array.from(porId.values())
+  return Array.from(porId.values())
     .sort((a, b) => a.orden.localeCompare(b.orden, "es"))
     .map(({ id, apellidos, nombres }) => ({ id, apellidos, nombres }));
+}
+
+/** Carga los estudiantes del curso (principal + adicional), sus listas y sus marcas. */
+export async function cargarDatosLista(cursoId: string): Promise<DatosLista> {
+  const supabase = await crearClienteServidor();
+
+  const [estudiantes, { data: listas }, { data: marcas }] = await Promise.all([
+    estudiantesDelCurso(cursoId),
+    supabase.from("listas_asistencia").select("fecha").eq("curso_id", cursoId).order("fecha", { ascending: false }),
+    supabase.from("asistencias").select("estudiante_id, fecha, estado").eq("curso_id", cursoId).limit(50000),
+  ]);
 
   const fechas = new Set((listas ?? []).map((l) => l.fecha));
   const mapaMarcas: Record<string, EstadoAsistencia> = {};

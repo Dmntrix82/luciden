@@ -1,3 +1,4 @@
+import { cargarLiquidacion } from "@/lib/pagos-docentes";
 import { crearClienteServidor } from "@/lib/supabase/server";
 import { claveMes, etiquetaMes, hoyBolivia, ultimosMeses } from "@/lib/bolivia";
 import { obtenerCobranza } from "@/lib/panel-datos";
@@ -83,7 +84,9 @@ export async function obtenerIndicadores() {
 
   // ---- Sueldos y margen
   const sueldoPorDocente = new Map((sueldos ?? []).map((s) => [s.docente_id, Number(s.monto_mensual)]));
-  const totalSueldos = Array.from(sueldoPorDocente.values()).reduce((a, b) => a + b, 0);
+  const liquidacion = await cargarLiquidacion(mesActual).catch(() => null);
+  const sueldoFijo = Array.from(sueldoPorDocente.values()).reduce((a, b) => a + b, 0);
+  const totalSueldos = liquidacion && liquidacion.totales.total > 0 ? liquidacion.totales.total : sueldoFijo;
   const margen = ingresoMes - totalSueldos;
 
   // ---- Por curso
